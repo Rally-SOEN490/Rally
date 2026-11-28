@@ -1,0 +1,78 @@
+# AI declaration:
+# 50% or more AI-generated
+
+# Needs the tournament from apps/api/scripts/seed-e2e-tournament.ts.
+appId: com.rally.app
+---
+- runFlow:
+    file: login-and-home.yaml
+
+# Search, Tournaments: the seeded tournament and its card.
+- tapOn: "Search"
+- extendedWaitUntil:
+    visible: "Find your next game"
+    timeout: 10000
+- tapOn: "Tournaments"
+- scrollUntilVisible:
+    element:
+      text: "Maestro E2E Cup"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: "9:00 AM . 6:00 PM"
+- assertVisible: "Maestro Test Gym, 100 Rue Test"
+- assertVisible: "4v4 Co-ed"
+- assertVisible: "8 of 8 spots left"
+- assertVisible: "\\$120 per team"
+- assertVisible: "Register"
+
+# Search by name, venue and organizer.
+- scrollUntilVisible:
+    element:
+      text: "Search for events, venue, organizer"
+    direction: UP
+    timeout: 10000
+# The field keeps focus between searches, so eraseText clears it.
+- tapOn: "Search for events, venue, organizer"
+- inputText: "Maestro E2E Cup"
+- assertVisible: "Maestro E2E Cup"
+- eraseText: 40
+- inputText: "Maestro Test Gym"
+- assertVisible: "Maestro E2E Cup"
+- eraseText: 40
+- inputText: "Maestro E2E Organizer"
+- assertVisible: "Maestro E2E Cup"
+- eraseText: 40
+- inputText: "No tournament has this name"
+- assertVisible: "No matching tournaments"
+- assertNotVisible: "Maestro E2E Cup"
+- eraseText: 40
+- hideKeyboard
+
+# A 9v9 filter hides the 4v4 tournament; removing it brings it back.
+- tapOn: "Open filters"
+- extendedWaitUntil:
+    visible: "Filters"
+    timeout: 5000
+- tapOn: "9v9"
+- tapOn: "Show \\d+ results?"
+- assertVisible: "1 active filter"
+- assertNotVisible: "Maestro E2E Cup"
+- tapOn: "Remove 9v9 filter"
+- scrollUntilVisible:
+    element:
+      text: "Maestro E2E Cup"
+    direction: DOWN
+    timeout: 20000
+
+# The tournament's page.
+- tapOn: "Maestro E2E Cup"
+- extendedWaitUntil:
+    visible: "by Maestro E2E Organizer"
+    timeout: 15000
+- assertVisible: "Maestro E2E Cup"
+- assertVisible: "Maestro Test Gym, 100 Rue Test"
+- assertVisible: "9:00 AM . 6:00 PM"
+- assertVisible: "4v4 Co-ed B · \\$120 / team"
+- assertVisible: "A tournament for the end-to-end tests."
+- assertVisible: "8 spots left"
+- assertVisible: "Sign up"
