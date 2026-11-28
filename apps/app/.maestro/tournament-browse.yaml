@@ -48,16 +48,72 @@ appId: com.rally.app
 - eraseText: 40
 - hideKeyboard
 
-# A 9v9 filter hides the 4v4 tournament; removing it brings it back.
+# Filters, with the search narrowed to the four test tournaments.
+- tapOn: "Search for events, venue, organizer"
+- inputText: "Maestro E2E"
+- hideKeyboard
+- assertVisible: "4 results"
+
+# 6v6: the two tournaments with a 6v6 division. Removing the chip brings back all four.
 - tapOn: "Open filters"
 - extendedWaitUntil:
     visible: "Filters"
     timeout: 5000
-- tapOn: "9v9"
+- tapOn: "6v6"
 - tapOn: "Show \\d+ results?"
 - assertVisible: "1 active filter"
+- assertVisible: "2 results"
+- assertVisible: "Maestro E2E 6s Classic"
 - assertNotVisible: "Maestro E2E Cup"
-- tapOn: "Remove 9v9 filter"
+- tapOn: "Remove 6v6 filter"
+- assertVisible: "4 results"
+
+# Next 7 days: only the 6s Classic, 5 days away.
+- tapOn: "Open filters"
+- extendedWaitUntil:
+    visible: "Filters"
+    timeout: 5000
+- tapOn: "Next 7 days"
+- tapOn: "Show \\d+ results?"
+- assertVisible: "1 result"
+- assertVisible: "Maestro E2E 6s Classic"
+- tapOn: "Clear all"
+- assertVisible: "4 results"
+
+# 4v4 and Women: one division must be both, so the Cup (4v4 co-ed) and Beach
+# Doubles (2v2 women) are hidden and only the Spring Open's 4v4 Women A matches.
+- tapOn: "Open filters"
+- extendedWaitUntil:
+    visible: "Filters"
+    timeout: 5000
+- tapOn: "4v4"
+- tapOn: "Women"
+- tapOn: "Show \\d+ results?"
+- assertVisible: "2 active filters"
+- assertVisible: "1 result"
+- assertVisible: "Maestro E2E Spring Open"
+- assertNotVisible: "Maestro E2E Cup"
+- assertNotVisible: "Maestro E2E Beach Doubles"
+- tapOn: "Clear all"
+- assertVisible: "4 results"
+
+# Under $50: only Beach Doubles ($40).
+- tapOn: "Open filters"
+- extendedWaitUntil:
+    visible: "Filters"
+    timeout: 5000
+- scrollUntilVisible:
+    element:
+      text: "Under \\$50"
+    direction: DOWN
+    timeout: 5000
+- tapOn: "Under \\$50"
+- tapOn: "Show \\d+ results?"
+- assertVisible: "1 result"
+- assertVisible: "Maestro E2E Beach Doubles"
+- assertVisible: "\\$40 per team"
+- tapOn: "Remove Under \\$50 filter"
+- assertVisible: "4 results"
 - scrollUntilVisible:
     element:
       text: "Maestro E2E Cup"
