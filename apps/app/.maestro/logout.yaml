@@ -1,0 +1,81 @@
+# AI declaration:
+# 50% or more AI-generated
+
+appId: com.rally.app
+---
+- runFlow:
+    file: login-and-home.yaml
+
+# Log out from Settings.
+- openLink: "rally://settings"
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      text: "Log out"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Log out"
+- extendedWaitUntil:
+    visible: "Log out?"
+    timeout: 5000
+- tapOn:
+    text: "Log out"
+    childOf:
+      id: "dialog"
+
+- extendedWaitUntil:
+    visible: "Log in"
+    timeout: 15000
+- assertVisible: "E-mail address"
+
+# Signed-in screens send you back to Login.
+- openLink: "rally://settings"
+- extendedWaitUntil:
+    visible: "Log in"
+    timeout: 10000
+- assertNotVisible: "Settings"
+- openLink: "rally://profile"
+- extendedWaitUntil:
+    visible: "Log in"
+    timeout: 10000
+- assertNotVisible: "Home"
+
+# Reopening Rally doesn't bring the session back.
+- stopApp
+- launchApp:
+    clearState: false
+- runFlow:
+    when:
+      visible: "DEVELOPMENT SERVERS"
+    commands:
+      - tapOn: "http://"
+      - eraseText: 100
+      - inputText: "http://10.0.2.2:8081"
+      - tapOn: "Connect"
+      - runFlow:
+          when:
+            visible: "Continue"
+          commands:
+            - tapOn:
+                point: "92%,13%"
+# The development build can open its developer menu over the app on launch.
+- extendedWaitUntil:
+    visible: "Runtime version.*"
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      visible: "This is the developer menu.*"
+    commands:
+      - tapOn: "Continue"
+- runFlow:
+    when:
+      visible: "Runtime version.*"
+    commands:
+      - pressKey: back
+- extendedWaitUntil:
+    visible: "Log in"
+    timeout: 15000
+- assertNotVisible: "Home"
