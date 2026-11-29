@@ -37,11 +37,7 @@ it("connects to Firebase and exports its auth service", () => {
 
   const { auth } = require("@/lib/firebase");
   const { getApp, getApps, initializeApp } = require("firebase/app");
-  const {
-    getAuth,
-    getReactNativePersistence,
-    initializeAuth,
-  } = require("firebase/auth");
+  const { getAuth, getReactNativePersistence, initializeAuth } = require("firebase/auth");
 
   expect(getApps).toHaveBeenCalled();
   expect(initializeApp).toHaveBeenCalledWith(
@@ -57,28 +53,20 @@ it("connects to Firebase and exports its auth service", () => {
   expect(auth).toBe("firebase-auth");
 });
 
-it.each(["ios", "android"] as const)(
-  "uses persistent AsyncStorage auth on %s",
-  (platform) => {
-    setPlatform(platform);
+it.each(["ios", "android"] as const)("uses persistent AsyncStorage auth on %s", (platform) => {
+  setPlatform(platform);
 
-    const { auth } = require("@/lib/firebase");
-    const AsyncStorage =
-      require("@react-native-async-storage/async-storage").default;
-    const {
-      getAuth,
-      getReactNativePersistence,
-      initializeAuth,
-    } = require("firebase/auth");
+  const { auth } = require("@/lib/firebase");
+  const AsyncStorage = require("@react-native-async-storage/async-storage").default;
+  const { getAuth, getReactNativePersistence, initializeAuth } = require("firebase/auth");
 
-    expect(getReactNativePersistence).toHaveBeenCalledWith(AsyncStorage);
-    expect(initializeAuth).toHaveBeenCalledWith("firebase-app", {
-      persistence: "rn-persistence",
-    });
-    expect(getAuth).not.toHaveBeenCalled();
-    expect(auth).toBe("firebase-native-auth");
-  },
-);
+  expect(getReactNativePersistence).toHaveBeenCalledWith(AsyncStorage);
+  expect(initializeAuth).toHaveBeenCalledWith("firebase-app", {
+    persistence: "rn-persistence",
+  });
+  expect(getAuth).not.toHaveBeenCalled();
+  expect(auth).toBe("firebase-native-auth");
+});
 
 it("reuses the existing Firebase app", () => {
   setPlatform("web");

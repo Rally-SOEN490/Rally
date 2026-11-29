@@ -3,21 +3,12 @@
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getApp, getApps, initializeApp } from "firebase/app";
-import {
-  getAuth,
-  getReactNativePersistence,
-  initializeAuth,
-} from "firebase/auth";
-import type {
-  Persistence,
-  ReactNativeAsyncStorage,
-} from "firebase/auth";
+import { getAuth, getReactNativePersistence, initializeAuth } from "firebase/auth";
+import type { Persistence, ReactNativeAsyncStorage } from "firebase/auth";
 import { Platform } from "react-native";
 
 declare module "firebase/auth" {
-  export function getReactNativePersistence(
-    storage: ReactNativeAsyncStorage,
-  ): Persistence;
+  export function getReactNativePersistence(storage: ReactNativeAsyncStorage): Persistence;
 }
 
 const firebaseConfig = {
