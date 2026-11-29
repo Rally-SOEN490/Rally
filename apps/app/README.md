@@ -164,6 +164,7 @@ after it has been deleted; configure another account if you need to repeat the
 test. The runner passes `MAESTRO_EMAIL_BASE` as the exact account email to
 Maestro, overriding any stale `MAESTRO_TEST_EMAIL`. Keep the credentials out of
 the repository.
+
 ### Organizer tournament setup validation
 
 This flow uses an existing, pre-approved organizer account; it does not submit
