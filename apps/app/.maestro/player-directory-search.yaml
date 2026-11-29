@@ -1,0 +1,22 @@
+# AI declaration:
+# 50% or more AI-generated
+
+appId: com.rally.app
+---
+- runFlow:
+    file: login-and-home.yaml
+
+- tapOn: "Search"
+- extendedWaitUntil:
+    visible: "Players"
+    timeout: 10000
+- tapOn: "Players"
+- extendedWaitUntil:
+    visible: "Search players by name"
+    timeout: 10000
+- tapOn: "Search players by name"
+- inputText: "No Rally Player 987654"
+- extendedWaitUntil:
+    visible: "No matching players"
+    timeout: 10000
+- assertVisible: "Try another name or remove a filter."

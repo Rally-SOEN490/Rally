@@ -34,3 +34,16 @@ maestro test .maestro/tournament-setup-validation.yaml
 Record the exact command, result, emulator/device, and required setup in the
 pull request. Do not report the flow as passing unless it was run on a device
 or emulator.
+
+## Player directory
+
+### E2E
+
+- Sign in with an existing player account, open Search, select Players, and
+  search for a deliberately nonexistent player name.
+- Verify the no-matching-players state and its recovery guidance.
+
+This flow uses no organizer account, tournament fixture, or external
+application.
+
+Runner: `apps/app/.maestro/run-player-directory-e2e.ps1`

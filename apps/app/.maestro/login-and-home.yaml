@@ -9,10 +9,12 @@ appId: com.rally.app
     when:
       visible: "DEVELOPMENT SERVERS"
     commands:
-      - tapOn: "http://"
-      - eraseText: 100
-      - inputText: "http://10.0.2.2:8081"
-      - tapOn: "Connect"
+      - tapOn: "http://.*"
+      - runFlow:
+          when:
+            visible: "Connect"
+          commands:
+            - tapOn: "Connect"
       - runFlow:
           when:
             visible: "Continue"
