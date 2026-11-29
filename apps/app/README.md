@@ -164,3 +164,21 @@ after it has been deleted; configure another account if you need to repeat the
 test. The runner passes `MAESTRO_EMAIL_BASE` as the exact account email to
 Maestro, overriding any stale `MAESTRO_TEST_EMAIL`. Keep the credentials out of
 the repository.
+### Organizer tournament setup validation
+
+This flow uses an existing, pre-approved organizer account; it does not submit
+an organizer application or open email, Chrome, or another external app. Keep
+the account credentials in your local environment or secret manager, never in
+the repository. The flow creates a draft tournament with a unique name.
+
+Start the API and PostgreSQL, the Expo development server, and an Android
+emulator with the Rally development build installed. From `apps/app`, set
+`MAESTRO_TEST_EMAIL` and `MAESTRO_TEST_PASSWORD` to the pre-approved organizer
+account and set a unique `MAESTRO_TOURNAMENT_NAME`. Then run:
+
+```powershell
+maestro test .maestro\tournament-setup-validation.yaml
+```
+
+The flow checks the required-name validation, a start date later than the end
+date, and successful continuation after moving the end date later.
