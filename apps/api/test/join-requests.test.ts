@@ -13,7 +13,6 @@ import {
   womenA,
 } from "./tournament-helpers.ts";
 
-
 const app = await buildTournamentTestApp();
 const call = tournamentCalls(app);
 
@@ -108,7 +107,6 @@ afterAll(async () => {
 
 const ask = async (uid: string, teamId: string, message?: string) =>
   (await askToJoin(uid, teamId, message === undefined ? {} : { message })).json().id as string;
-
 
 test("shows anyone the team, its tournament, division and players, and nothing private", async () => {
   const response = await getTeam("chloe", cup, spikeLee);
