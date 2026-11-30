@@ -3,6 +3,7 @@
 
 import { Ionicons } from "@expo/vector-icons";
 import { router, type Href } from "expo-router";
+import { tournamentPaths } from "@/lib/organizer-tournaments";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -14,8 +15,10 @@ import { GREEN } from "../styles";
 import { BottomBar } from "./bottomBar";
 import { DivisionsSection, RegisteredTeams } from "./divisionsSection";
 import { InfoCard } from "./infoCard";
-import { withMyTeam } from "./pageModel";
+import { MyRequestsCard } from "./myRequestsCard";
+import { bottomBar, withMyTeam } from "./pageModel";
 import { pageStyles } from "./pageStyles";
+import { SignUpChoiceSheet } from "./signUpChoiceSheet";
 import { SignUpSheet } from "./signUpSheet";
 
 const copy = tournamentCopy.page;
@@ -42,40 +45,67 @@ function BackButton() {
   );
 }
 
+// The scrolling part of the page: details, the viewer's join requests, the
+// description, the divisions and the organizer's Registered teams.
+function PageBody({ page }: { page: TournamentPage }) {
+  return (
+    <ScrollView contentContainerStyle={pageStyles.content}>
+      <BackButton />
+      <Text style={pageStyles.title} accessibilityRole="header">
+        {page.name}
+      </Text>
+      <Text style={pageStyles.by}>{copy.by(page.organizerName)}</Text>
+      <InfoCard page={page} />
+      <MyRequestsCard page={page} />
+      {page.description ? (
+        <>
+          <Text style={pageStyles.sectionTitle} accessibilityRole="header">
+            {copy.about}
+          </Text>
+          <View style={pageStyles.card}>
+            {/* Shown exactly as typed: line breaks, indentation and emojis. */}
+            <Text style={pageStyles.about}>{page.description}</Text>
+          </View>
+        </>
+      ) : null}
+      <DivisionsSection page={page} />
+      {page.isOrganizer && <RegisteredTeams tournamentId={page.id} />}
+    </ScrollView>
+  );
+}
+
 function PageContent({
   page,
+  startCreating,
   onSignedUp,
   onRefresh,
 }: {
   page: TournamentPage;
+  startCreating: boolean;
   onSignedUp: (team: MyTeam) => void;
   onRefresh: () => void;
 }) {
-  const [signingUp, setSigningUp] = useState(false);
+  // "Sign up" first asks whether to create or join a team (S1). "None fit?
+  // Create a team" on Join a team comes back here with Create a team open.
+  const [choosing, setChoosing] = useState(false);
+  const [signingUp, setSigningUp] = useState(startCreating && bottomBar(page).kind === "signUp");
   return (
     <>
-      <ScrollView contentContainerStyle={pageStyles.content}>
-        <BackButton />
-        <Text style={pageStyles.title} accessibilityRole="header">
-          {page.name}
-        </Text>
-        <Text style={pageStyles.by}>{copy.by(page.organizerName)}</Text>
-        <InfoCard page={page} />
-        {page.description ? (
-          <>
-            <Text style={pageStyles.sectionTitle} accessibilityRole="header">
-              {copy.about}
-            </Text>
-            <View style={pageStyles.card}>
-              {/* Shown exactly as typed: line breaks, indentation and emojis. */}
-              <Text style={pageStyles.about}>{page.description}</Text>
-            </View>
-          </>
-        ) : null}
-        <DivisionsSection page={page} />
-        {page.isOrganizer && <RegisteredTeams />}
-      </ScrollView>
-      <BottomBar page={page} onSignUp={() => setSigningUp(true)} />
+      <PageBody page={page} />
+      <BottomBar page={page} onSignUp={() => setChoosing(true)} />
+      {choosing && (
+        <SignUpChoiceSheet
+          onClose={() => setChoosing(false)}
+          onCreate={() => {
+            setChoosing(false);
+            setSigningUp(true);
+          }}
+          onJoin={() => {
+            setChoosing(false);
+            router.push(tournamentPaths.join(page.id));
+          }}
+        />
+      )}
       {signingUp && (
         <SignUpSheet
           page={page}
@@ -183,12 +213,24 @@ function PageStatus({
 
 // A tournament's page (#301): players see the details and can sign up; its
 // organizer also sees the teams (#285).
-export function TournamentPageScreen({ id }: { id: string }) {
+export function TournamentPageScreen({
+  id,
+  startCreating = false,
+}: {
+  id: string;
+  // Opens "Create a team" once the page loads, if a team can still sign up.
+  startCreating?: boolean;
+}) {
   const { loaded, retry, refresh, signedUp } = useTournamentPage(id);
   if (loaded.kind !== "ready") return <PageStatus loaded={loaded} retry={retry} />;
   return (
     <SafeAreaView edges={["top"]} style={pageStyles.screen}>
-      <PageContent page={loaded.page} onSignedUp={signedUp} onRefresh={refresh} />
+      <PageContent
+        page={loaded.page}
+        startCreating={startCreating}
+        onSignedUp={signedUp}
+        onRefresh={refresh}
+      />
     </SafeAreaView>
   );
 }

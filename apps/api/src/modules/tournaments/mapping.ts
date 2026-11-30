@@ -33,9 +33,29 @@ export type Teams = {
   countByDivision: (divisionIds: string[]) => Promise<Map<string, number>>;
   // The team a player is on in a tournament, or null.
   findTeamOf: (tournamentId: string, userId: string) => Promise<MyTeam | null>;
+  // Every team in a tournament with its players, in sign-up order.
+  listByTournament: (tournamentId: string) => Promise<ListedTeam[]>;
+  // A player's waiting and declined join requests in a tournament, newest first.
+  listRequestsOf: (tournamentId: string, userId: string) => Promise<MyJoinRequest[]>;
+  // The teams a player is waiting to hear back from in a tournament.
+  pendingTeamIdsOf: (tournamentId: string, userId: string) => Promise<string[]>;
+};
+
+type MyJoinRequest = {
+  id: string;
+  status: "PENDING" | "ACCEPTED" | "DECLINED" | "CANCELLED";
+  team: { id: string; name: string };
 };
 
 type MyTeam = { id: string; name: string; divisionId: string; isCaptain: boolean };
+type ListedTeam = {
+  id: string;
+  name: string;
+  divisionId: string;
+  paidAt: Date | null;
+  openToJoinRequests: boolean;
+  players: { id: string; displayName: string; isCaptain: boolean }[];
+};
 
 // How many teams each division has, by division id.
 export type TeamCounts = Map<string, number>;
@@ -208,11 +228,11 @@ export { httpError, lockOwnDraft, findAccountId, toFields, checkDates, toRespons
 // in it, or null.
 const toPageResponse = (
   tournament: Published,
-  viewer: { isOrganizer: boolean; myTeam: MyTeam | null },
+  viewer: { isOrganizer: boolean; myTeam: MyTeam | null; myJoinRequests: MyJoinRequest[] },
   counts: TeamCounts,
   now: Date,
 ) => {
-  const { isOrganizer, myTeam } = viewer;
+  const { isOrganizer, myTeam, myJoinRequests } = viewer;
   const published = toPublishedResponse(tournament, counts);
   const division = tournament.divisions.find(({ id }) => id === myTeam?.divisionId);
   const shared = {
@@ -220,6 +240,13 @@ const toPageResponse = (
     signUps: signUpsAt(tournament, now),
     description: tournament.description,
     myTeam: myTeam && division ? { ...myTeam, divisionName: division.name } : null,
+    // The viewer's join requests (RALLY-38): waiting, or declined.
+    myJoinRequests: myJoinRequests.map(({ id, status, team }) => ({
+      id,
+      status,
+      teamId: team.id,
+      teamName: team.name,
+    })),
   };
   return isOrganizer
     ? {
@@ -234,3 +261,35 @@ const toPageResponse = (
 export { toPublishedResponse, toPageResponse };
 export { toDivisionFields, isUniqueViolation, duplicateDivisionName, notFound };
 export type { Stored };
+
+// The registered teams of a tournament (RALLY-53), grouped by its divisions in
+// their usual order. Each division keeps its maximum, so the app can show the
+// open spots. Only the organizer learns which teams have paid: players pay the
+// organizer outside Rally, so it is nobody else's business.
+const toTeamListResponse = (
+  tournament: Pick<Stored, "name" | "divisions">,
+  teams: ListedTeam[],
+  viewer: { isOrganizer: boolean; myTeamId: string | null; pendingTeamIds: string[] },
+) => ({
+  tournamentName: tournament.name,
+  isOrganizer: viewer.isOrganizer,
+  // For "Join a team" (RALLY-38): the viewer's team, and the teams they asked to join.
+  myTeamId: viewer.myTeamId,
+  pendingTeamIds: viewer.pendingTeamIds,
+  divisions: tournament.divisions.map((division) => ({
+    id: division.id,
+    name: division.name,
+    maxTeams: division.maxTeams,
+    teams: teams
+      .filter((team) => team.divisionId === division.id)
+      .map((team) => ({
+        id: team.id,
+        name: team.name,
+        openToJoinRequests: team.openToJoinRequests,
+        players: team.players,
+        ...(viewer.isOrganizer ? { paid: team.paidAt !== null } : {}),
+      })),
+  })),
+});
+
+export { toTeamListResponse };

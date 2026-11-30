@@ -14,6 +14,7 @@ import {
   toPageResponse,
   toPublishedResponse,
   toResponse,
+  toTeamListResponse,
   type Accounts,
   type Deps,
   type DivisionInput,
@@ -61,7 +62,8 @@ const listPublished = async (deps: Deps) => {
 // tournament; a draft only its organizer, and anyone else gets "not found", so
 // nobody learns that a draft exists. An organizer who has been demoted counts as
 // a player, like on the other tournament routes, so they lose their drafts.
-const getPage = async (deps: Deps, firebaseUid: string, tournamentId: string) => {
+// The tournament page and its team list share this rule.
+const findVisible = async (deps: Deps, firebaseUid: string, tournamentId: string) => {
   const account = await deps.accounts.findAccount(firebaseUid);
   const tournament = await deps.tournaments.findWithOrganizer(tournamentId);
   const isOrganizer =
@@ -70,9 +72,33 @@ const getPage = async (deps: Deps, firebaseUid: string, tournamentId: string) =>
     tournament.organizerId === account.id &&
     can(account.role, "tournament:create");
   if (!tournament || (tournament.status !== "PUBLISHED" && !isOrganizer)) throw notFound();
+  return { account, tournament, isOrganizer };
+};
+
+const getPage = async (deps: Deps, firebaseUid: string, tournamentId: string) => {
+  const { account, tournament, isOrganizer } = await findVisible(deps, firebaseUid, tournamentId);
   const myTeam = account ? await deps.teams.findTeamOf(tournament.id, account.id) : null;
+  // Once on a team, their requests no longer matter.
+  const myJoinRequests =
+    account && !myTeam ? await deps.teams.listRequestsOf(tournament.id, account.id) : [];
   const counts = await countTeams(deps, [tournament]);
-  return toPageResponse(tournament, { isOrganizer, myTeam }, counts, deps.now());
+  return toPageResponse(tournament, { isOrganizer, myTeam, myJoinRequests }, counts, deps.now());
+};
+
+// A tournament's registered teams and their players (RALLY-53). Whoever may see
+// the page may see its teams; only the organizer also sees who has paid.
+const listTeams = async (deps: Deps, firebaseUid: string, tournamentId: string) => {
+  const { account, tournament, isOrganizer } = await findVisible(deps, firebaseUid, tournamentId);
+  const teams = await deps.teams.listByTournament(tournament.id);
+  const myTeam = account ? await deps.teams.findTeamOf(tournament.id, account.id) : null;
+  const pendingTeamIds = account
+    ? await deps.teams.pendingTeamIdsOf(tournament.id, account.id)
+    : [];
+  return toTeamListResponse(tournament, teams, {
+    isOrganizer,
+    myTeamId: myTeam?.id ?? null,
+    pendingTeamIds,
+  });
 };
 
 // Runs `change` on the caller's own draft inside one transaction, then returns the result.
@@ -176,6 +202,7 @@ export const createTournamentService = (dependencies: {
     listPublished: () => listPublished(deps),
     listMine: (firebaseUid: string) => listMine(deps, firebaseUid),
     getPage: (firebaseUid: string, id: string) => getPage(deps, firebaseUid, id),
+    listTeams: (firebaseUid: string, id: string) => listTeams(deps, firebaseUid, id),
     update: (firebaseUid: string, id: string, input: TournamentInput) =>
       update(deps, firebaseUid, id, input),
     addDivision: (firebaseUid: string, id: string, input: DivisionInput) =>

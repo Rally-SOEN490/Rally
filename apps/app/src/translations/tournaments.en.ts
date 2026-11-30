@@ -171,9 +171,107 @@ export const tournamentCopy = {
     captainOf: (team: string) => `You're captain of ${team}`,
     onTeam: (team: string) => `You're on ${team}`,
     registeredTeams: "Registered teams",
-    registeredTeamsSoon: "The list of teams is coming soon",
+    // The bar of someone on a team opens its page.
+    viewMyTeam: "View my team",
+    // The viewer's join requests (RALLY-38), above the description.
+    myRequests: "Your join requests",
+    requestWaiting: (team: string) => `Waiting for ${team} to answer`,
+    requestDeclined: (team: string) => `${team} declined your request`,
+    openRequest: (team: string) => `Open ${team}'s page`,
     draft: "Draft · only you can see it",
     continueSetup: "Continue setup",
+  },
+
+  // The registered teams and their players (RALLY-53), in order of registration.
+  teamList: {
+    title: "Registered teams",
+    // "Registered teams (10/15)"
+    titleWithCount: (registered: number, max: number) => `Registered teams (${registered}/${max})`,
+    subtitle: (tournament: string) => `${tournament} · in order of registration`,
+    back: "Back to the tournament",
+    loading: "Loading the teams…",
+    retry: "Try again",
+    noDivisions: "This tournament has no divisions yet.",
+    // A division's header when there are several: "6v6 Co-ed B · 2 / 15"
+    divisionCount: (registered: number, max: number) => `${registered} / ${max}`,
+    players: (count: number) => `${count} ${count === 1 ? "player" : "players"}`,
+    captain: (name: string) => `${name}, captain`,
+    paid: "Paid",
+    unpaid: "Unpaid",
+    // A spot no team has taken yet.
+    empty: "Empty spot",
+    openTeam: (team: string) => `Open ${team}'s page`,
+  },
+
+  // A team's page (RALLY-46), with the captain's join requests (RALLY-38).
+  teamPage: {
+    back: "Back",
+    loading: "Loading the team…",
+    retry: "Try again",
+    // "VERDUN WINTER CUP · 6V6 CO-ED B"
+    label: (tournament: string, division: string) =>
+      `${tournament} · ${division}`.toLocaleUpperCase(),
+    players: (count: number) => `${count} ${count === 1 ? "player" : "players"}`,
+    youreCaptain: "You're the captain",
+    youreOnIt: "You're on this team",
+    openTitle: "Open to join requests",
+    openDetail: "You can change this anytime",
+    closedDetail: "Players can't ask to join",
+    requests: (count: number) => `Requests · ${count}`,
+    accept: "Accept",
+    decline: "Decline",
+    acceptLabel: (name: string) => `Accept ${name}`,
+    declineLabel: (name: string) => `Decline ${name}`,
+    roster: (count: number) => `Roster · ${count}`,
+    you: (name: string) => `${name} (you)`,
+    captain: "Captain",
+    askToJoin: "Ask to join",
+    requested: "Requested · waiting for the captain",
+    declined: "The captain declined your last request. You can ask again.",
+    closedToRequests: "This team isn't taking join requests",
+    signUpsClosed: "Sign-ups for this tournament are closed",
+    onAnotherTeam: "You're on another team in this tournament",
+  },
+
+  // "Join a team" (RALLY-38): the teams taking requests, by division.
+  joinTeam: {
+    title: "Join a team",
+    back: "Back to the tournament",
+    loading: "Loading the teams…",
+    retry: "Try again",
+    all: "All",
+    players: (count: number) => `${count} ${count === 1 ? "player" : "players"}`,
+    askToJoin: "Ask to join",
+    askToJoinLabel: (team: string) => `Ask to join ${team}`,
+    requested: "Requested",
+    noTeams: "No teams are taking join requests yet.",
+    inviteOnly: (count: number) =>
+      count === 1 ? "1 other team is invite only" : `${count} other teams are invite only`,
+    alreadyOnTeam: "You're already on a team in this tournament.",
+    createInstead: "None fit? Create a team",
+  },
+
+  // The "Ask to join" sheet (RALLY-38).
+  askToJoin: {
+    title: (team: string) => `Ask to join ${team}?`,
+    detail: (division: string, captain: string) => `${division} · Captain ${captain}`,
+    message: "Message (optional)",
+    placeholder: "Position, level, when you can play…",
+    note: "The captain accepts or declines. If a team accepts you, your other requests in this tournament are cancelled.",
+    send: "Send request",
+    sending: "Sending…",
+    close: "Close",
+  },
+
+  // The "Sign up" sheet: create a team or join one.
+  signUpChoice: {
+    title: "Sign up",
+    close: "Close",
+    create: "Create a team",
+    createDetail: "You'll be the captain",
+    join: "Join a team",
+    joinDetail: "Ask a captain to add you",
+    note: "You can be on only one team in this tournament.",
   },
 
   // Signing up a team from a tournament's page (RALLY-36): pick a division and

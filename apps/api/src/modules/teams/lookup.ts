@@ -2,19 +2,29 @@
 // AI contribution: 50% or more AI-generated
 
 import type { Database } from "../../db.ts";
+import { createJoinRequestRepository } from "./join-request-repository.ts";
 import { createTeamRepository } from "./repository.ts";
 
 // What the teams module offers other modules: how many teams each division has,
-// and which team a player is on. app.ts passes it to the tournaments module.
+// which team a player is on, every team with its players, and a player's join
+// requests. app.ts passes it to the tournaments module.
 export const createTeamLookup = (db: Database) => {
   const teams = createTeamRepository(db);
-  return { countByDivision: teams.countByDivision, findTeamOf: teams.findTeamOf };
+  const joinRequests = createJoinRequestRepository(db);
+  return {
+    countByDivision: teams.countByDivision,
+    findTeamOf: teams.findTeamOf,
+    listByTournament: teams.listByTournament,
+    listRequestsOf: joinRequests.listRequestsOf,
+    pendingTeamIdsOf: joinRequests.pendingTeamIdsOf,
+  };
 };
 
 export type TeamLookup = ReturnType<typeof createTeamLookup>;
 
 // What the users module needs when an account is deleted: taking the player
-// off their teams, and deleting any team left with no players.
+// off their teams, handing a captain's team to the next player, and deleting
+// any team left with no players.
 export const createTeamLeaver = (db: Database) => ({
-  leaveAllTeams: createTeamRepository(db).leaveAllTeams,
+  leaveAllTeams: createJoinRequestRepository(db).leaveAllTeams,
 });
