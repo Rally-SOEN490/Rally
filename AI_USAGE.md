@@ -17,6 +17,14 @@ Tools named in Rally's acknowledgments so far. Add any other tool you used.
 
 ## Tooling contributions
 
+### RALLY-150: staging containers
+
+OpenAI Codex also generated `.github/workflows/staging-images.yml` to build the three images on pushes to `main` or manual dispatch, validate public web configuration, and retain commit-tagged image archives for seven days. It updated the staging documentation and README. Local checks passed for YAML parsing, main/manual triggers, read-only permissions, matching Docker targets, build/export settings, and configuration validation with complete, missing, and whitespace-only values. `git diff --check` passed. The workflow does not publish to a registry or deploy. Remote execution remains unverified until the changes are committed and the workflow runs on GitHub.
+
+Issue: [#172](https://github.com/Rally-SOEN490/Rally/issues/172). Pull request: not opened. OpenAI Codex generated the root `Dockerfile` and `docker/staging/nginx.conf`, updated `.dockerignore`, and documented staging packaging in `docs/architecture/staging.md`. The new container configuration is 50% or more AI-generated. It separates the migration job, production-mode API runtime, and static Expo web server, and preserves the existing development containers. Nginx is a proposed hosting dependency pending team review.
+
+Verification: reviewed paths, package scripts, Prisma generation, runtime configuration, and the database-backed health route against the repository. API type-checking passed after regenerating its stale local Prisma client. Web export with dummy public configuration, app lint, and app type-checking were attempted but blocked by the local installation missing `@react-native-async-storage/async-storage` (already declared in the manifest and lockfile). Docker image build, Nginx configuration validation, and container smoke testing remain unverified because Docker Desktop's Linux engine was not running. No deployment was performed.
+
 ### RALLY-149: pull request quality checks
 
 Issue: [#171](https://github.com/Rally-SOEN490/Rally/issues/171). Pull request: [#263](https://github.com/Rally-SOEN490/Rally/pull/263). The new ESLint configurations, quality workflow, and shared Home/Search navigation renderer are 50% or more AI-generated. OpenAI Codex wrote the configuration, scripts, workflow, and CI documentation, and ran Prettier to establish a passing formatting baseline. Existing source-file declarations were preserved or normalized from their stated levels; missing historical levels remain for the original contributors to declare rather than being guessed. CI/configuration is recorded here separately because rubric §1 excludes it from substantive features.
