@@ -46,8 +46,9 @@ type Props = {
 };
 
 // The "Create a team" sheet from the Figma mock-ups (C1): pick a division with
-// room and a team name, then check them and the price before signing up. The
-// mock-up's "Join a team" choice (S1) and join-request switch come with RALLY-38.
+// room and a team name, then check them and the price before signing up. It
+// opens from the "Sign up" sheet (S1, signUpChoiceSheet.tsx). New teams take
+// join requests; the captain can turn that off on the team page (RALLY-38).
 export function SignUpSheet({ page, onClose, onOutdated, onSignedUp }: Props) {
   const form = useSignUpForm(page, onSignedUp, onOutdated);
   const close = () => !form.saving && onClose();
@@ -134,7 +135,8 @@ function useSignUpForm(
   };
 }
 
-function SheetHeader({
+// Also used by the other sheets (sheetFrame.tsx).
+export function SheetHeader({
   title,
   onBack,
   onClose,
@@ -284,7 +286,7 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function SheetButton({
+export function SheetButton({
   label,
   disabled,
   busy = false,
@@ -315,7 +317,7 @@ function SheetButton({
 
 // The sheet's colours come from the app theme (constants/rallyTheme), like the
 // Search filters sheet. The theme has no red yet, so errors keep the forms' red.
-const sheet = StyleSheet.create({
+export const sheet = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.38)" },
   card: {
     backgroundColor: colors.background,

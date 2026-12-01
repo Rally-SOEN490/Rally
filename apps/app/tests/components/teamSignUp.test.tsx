@@ -57,6 +57,7 @@ const page: TournamentPage = {
   isOrganizer: false,
   signUps: "OPEN",
   myTeam: null,
+  myJoinRequests: [],
 };
 
 // Only what's in the sheet, not the page behind it.
@@ -70,10 +71,12 @@ const team = {
   isCaptain: true,
 };
 
+// Sign up, then "Create a team" in the Sign up sheet (S1).
 const openSheet = async (shown: TournamentPage = page) => {
   jest.mocked(getTournamentPage).mockResolvedValue(shown);
   await render(<TournamentPageScreen id={shown.id} />);
   await userEvent.press(await screen.findByRole("button", { name: "Sign up" }));
+  await userEvent.press(await screen.findByRole("button", { name: "Create a team" }));
 };
 
 // Picks Co-ed B, types the name and continues to the review step.

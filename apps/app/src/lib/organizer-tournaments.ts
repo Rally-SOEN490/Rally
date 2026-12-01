@@ -173,6 +173,11 @@ export const tournamentPaths = {
   page: (id: string) => `/tournaments/${id}` as Href,
   setup: (id: string) => `/tournaments/${id}/setup` as Href,
   divisions: (id: string) => `/tournaments/${id}/divisions` as Href,
+  teams: (id: string) => `/tournaments/${id}/teams` as Href,
+  team: (id: string, teamId: string) => `/tournaments/${id}/teams/${teamId}` as Href,
+  join: (id: string) => `/tournaments/${id}/join` as Href,
+  // The tournament page with the "Create a team" sheet open.
+  createTeam: (id: string) => `/tournaments/${id}?create=1` as Href,
 };
 
 // Deletes a draft and its divisions. Published tournaments can't be deleted (#81 is cancelling).

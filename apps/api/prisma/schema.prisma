@@ -59,6 +59,7 @@ model User {
   organizerApplications OrganizerApplication[]
   organizedTournaments  Tournament[]
   teamMemberships       TeamMember[]
+  joinRequests          TeamJoinRequest[]
 
   @@map("users")
 }
@@ -265,10 +266,14 @@ model Team {
   nameKey      String       @map("name_key")
   // When the organizer marked the team as paid (RALLY-54). Null means unpaid.
   paidAt       DateTime?    @map("paid_at") @db.Timestamptz
+  // Whether players can ask to join (RALLY-38). The captain can turn it off;
+  // closed teams don't show in "Join a team".
+  openToJoinRequests Boolean @default(true) @map("open_to_join_requests")
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz
   division     Division     @relation(fields: [divisionId, tournamentId], references: [id, tournamentId], onDelete: Cascade)
   members      TeamMember[]
+  joinRequests TeamJoinRequest[]
 
   @@unique([tournamentId, nameKey])
   // Lets a member row repeat the team's tournament (see TeamMember).
@@ -292,4 +297,40 @@ model TeamMember {
   @@unique([tournamentId, userId])
   @@index([userId])
   @@map("team_members")
+}
+
+// Where a join request stands (RALLY-38). CANCELLED: the player joined or
+// created another team in the same tournament before the captain answered.
+enum JoinRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+
+  @@map("join_request_status")
+}
+
+// A player asking to join a team (RALLY-38). The captain accepts or declines.
+// Answered requests are kept, so the player can see the answer. The tournament
+// is copied from the team (the database checks it matches), so a player's
+// requests in one tournament can be found and cancelled together.
+// See docs/architecture/teams.md.
+model TeamJoinRequest {
+  id           String            @id @default(uuid()) @db.Uuid
+  teamId       String            @map("team_id") @db.Uuid
+  tournamentId String            @map("tournament_id") @db.Uuid
+  userId       String            @map("user_id") @db.Uuid
+  // Optional, shown to the captain: "Setter, played B+ last season".
+  message      String?
+  status       JoinRequestStatus @default(PENDING)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  // When the captain answered, or the request was cancelled.
+  decidedAt    DateTime?         @map("decided_at") @db.Timestamptz
+  team         Team              @relation(fields: [teamId, tournamentId], references: [id, tournamentId], onDelete: Cascade)
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([teamId, status])
+  @@index([tournamentId, userId])
+  @@index([userId])
+  @@map("team_join_requests")
 }

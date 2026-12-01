@@ -359,15 +359,42 @@ test("deletes the team of a captain who deletes their account, freeing its spot 
   expect((await signUp("sam", cup, { divisionId: coed, name: "spike lee" })).statusCode).toBe(201);
 });
 
-test("keeps a team that still has players when one of them deletes their account", async () => {
+test("hands the team to the next player when its captain deletes their account", async () => {
   const sam = await testDb.user.findUniqueOrThrow({ where: { firebaseUid: "sam" } });
+  const max = await createAccount("max", "PLAYER");
   const { id } = (await signUp("lea", cup, { divisionId: coed, name: "Spike Lee" })).json();
-  await testDb.teamMember.create({ data: { teamId: id, tournamentId: cup, userId: sam.id } });
+  // sam joined before max, so sam becomes captain.
+  await testDb.teamMember.create({
+    data: { teamId: id, tournamentId: cup, userId: sam.id, joinedAt: hoursFromNow(-2) },
+  });
+  await testDb.teamMember.create({
+    data: { teamId: id, tournamentId: cup, userId: max.id, joinedAt: hoursFromNow(-1) },
+  });
 
   expect((await deleteAccount("lea")).statusCode).toBe(204);
 
-  const team = await testDb.team.findUniqueOrThrow({ where: { id }, include: { members: true } });
-  expect(team.members.map(({ userId }) => userId)).toEqual([sam.id]);
+  const members = await testDb.teamMember.findMany({
+    where: { teamId: id },
+    orderBy: { joinedAt: "asc" },
+  });
+  expect(members.map(({ userId, isCaptain }) => ({ userId, isCaptain }))).toEqual([
+    { userId: sam.id, isCaptain: true },
+    { userId: max.id, isCaptain: false },
+  ]);
+});
+
+test("keeps the captain when another player deletes their account", async () => {
+  const sam = await testDb.user.findUniqueOrThrow({ where: { firebaseUid: "sam" } });
+  const lea = await testDb.user.findUniqueOrThrow({ where: { firebaseUid: "lea" } });
+  const { id } = (await signUp("lea", cup, { divisionId: coed, name: "Spike Lee" })).json();
+  await testDb.teamMember.create({ data: { teamId: id, tournamentId: cup, userId: sam.id } });
+
+  expect((await deleteAccount("sam")).statusCode).toBe(204);
+
+  const members = await testDb.teamMember.findMany({ where: { teamId: id } });
+  expect(members.map(({ userId, isCaptain }) => ({ userId, isCaptain }))).toEqual([
+    { userId: lea.id, isCaptain: true },
+  ]);
 });
 
 test("leaves other players' teams alone when an account is deleted", async () => {

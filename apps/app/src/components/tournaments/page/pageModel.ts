@@ -41,7 +41,7 @@ export function signUpsRow(page: TournamentPage) {
 export type BottomBar =
   | { kind: "signUp"; spotsLeft: number }
   | { kind: "message"; text: string }
-  | { kind: "myTeam"; title: string; detail: string }
+  | { kind: "myTeam"; teamId: string; title: string; detail: string }
   | { kind: "draft" };
 
 // The bar docked at the bottom. Anyone, the organizer included, can sign up a
@@ -51,9 +51,10 @@ export type BottomBar =
 export function bottomBar(page: TournamentPage): BottomBar {
   if (page.isOrganizer && page.status === "DRAFT") return { kind: "draft" };
   if (page.myTeam) {
-    const { name, isCaptain, divisionName } = page.myTeam;
+    const { id, name, isCaptain, divisionName } = page.myTeam;
     return {
       kind: "myTeam",
+      teamId: id,
       title: isCaptain ? copy.captainOf(name) : copy.onTeam(name),
       detail: divisionName,
     };
@@ -67,12 +68,14 @@ export function bottomBar(page: TournamentPage): BottomBar {
   return spotsLeft > 0 ? { kind: "signUp", spotsLeft } : { kind: "message", text: copy.full };
 }
 
-// The page once the server confirms a new team: the viewer is on it. The team
-// counts are left alone: others may have signed up since the page loaded, so
-// the page is fetched again for the server's counts instead of adding one.
+// The page once the server confirms a new team: the viewer is on it, and the
+// server cancelled their join requests. The team counts are left alone: others
+// may have signed up since the page loaded, so the page is fetched again for
+// the server's counts instead of adding one.
 export const withMyTeam = (page: TournamentPage, team: MyTeam): TournamentPage => ({
   ...page,
   myTeam: team,
+  myJoinRequests: [],
 });
 
 // A division's second line: "$240 · 5 spots left" or "$240 · Full" for players,
