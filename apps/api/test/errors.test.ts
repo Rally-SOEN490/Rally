@@ -4,7 +4,7 @@
 import { afterAll, expect, test } from "vitest";
 import { buildApp } from "../src/app.ts";
 import type { Database } from "../src/db.ts";
-import { authHeader, buildTestApp, testDb } from "./helpers.ts";
+import { authHeader, buildTestApp, fakeBadgeSync, testDb } from "./helpers.ts";
 
 const app = await buildTestApp();
 afterAll(async () => {
@@ -14,6 +14,8 @@ afterAll(async () => {
 
 test("hides internal details when something breaks on the server", async () => {
   const brokenDb = {
+    // Lets buildApp save the badge list, so the failure happens on the request.
+    ...fakeBadgeSync,
     user: {
       findUnique: () =>
         Promise.reject(

@@ -72,27 +72,10 @@ const toInterestRows = (userId: string, interests: NonNullable<ProfileChanges["i
   ...(interests.other ?? []).map((key) => ({ userId, category: "other", key })),
 ];
 
-// Keeps the badge types in the database in step with the badge catalog.
-const syncBadgeTypes = async (db: Database) => {
-  for (const badge of badgeCatalog) {
-    const fields = {
-      name: badge.name,
-      tier: badge.tier,
-      description: badge.description,
-      imageUrl: badge.image,
-      autoAward: badge.autoAward,
-    };
-    await db.badgeType.upsert({
-      where: { key: badge.key },
-      update: fields,
-      create: { key: badge.key, ...fields },
-    });
-  }
-};
-
-// Gives the user every badge everyone starts with. Safe to repeat.
+// Gives the user every badge everyone starts with. Safe to repeat. Only sign-up
+// calls it; the badge types themselves are saved when the API starts
+// (syncBadgeCatalog in badges/repository.ts).
 const assignAutoAwardedBadges = async (db: Database, userId: string) => {
-  await syncBadgeTypes(db);
   const defaultBadges = await db.badgeType.findMany({
     where: { key: { in: autoAwardedBadgeKeys } },
     select: { id: true },
@@ -174,22 +157,28 @@ export const createUserRepository = (db: Database) => ({
       data: { role: "ORGANIZER" },
     }),
 
-  findByFirebaseUid: async (firebaseUid: string) => {
-    const user = await db.user.findUnique({ where: { firebaseUid } });
-    if (!user) return null;
-    await assignAutoAwardedBadges(db, user.id);
-    return db.user.findUnique({ where: { id: user.id }, include: includeBadges });
-  },
+  // Only reads. Badges are given when they're earned (for now, at sign-up),
+  // not each time the profile loads.
+  findByFirebaseUid: (firebaseUid: string) =>
+    db.user.findUnique({ where: { firebaseUid }, include: includeBadges }),
 
   // Leaves an existing user unchanged, so retrying a sign-up is safe, even when
   // two requests arrive at the same moment (for example, a double tap).
   createIfMissing: async (user: NewUser) => {
     // skipDuplicates lets PostgreSQL ignore the insert if the user already
     // exists ("ON CONFLICT DO NOTHING"), instead of failing with an error.
-    await db.user.createMany({ data: [user], skipDuplicates: true });
-    const savedUser = await db.user.findUniqueOrThrow({
-      where: { firebaseUid: user.firebaseUid },
+    // It returns the new user, or nothing when they already existed.
+    const [createdUser] = await db.user.createManyAndReturn({
+      data: [user],
+      skipDuplicates: true,
+      select: { id: true },
     });
+    const savedUser =
+      createdUser ??
+      (await db.user.findUniqueOrThrow({
+        where: { firebaseUid: user.firebaseUid },
+        select: { id: true },
+      }));
     await assignAutoAwardedBadges(db, savedUser.id);
     return db.user.findUniqueOrThrow({ where: { id: savedUser.id }, include: includeBadges });
   },

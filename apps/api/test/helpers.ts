@@ -17,4 +17,11 @@ const fakeVerifyIdToken: VerifyIdToken = async (token) => {
 export const buildTestApp = () =>
   buildApp({ db: testDb, verifyIdToken: fakeVerifyIdToken, corsOrigins: [] });
 
+// Spread into a fake database so buildApp can save the badge list when it
+// starts. The fake then fails only where the test wants it to.
+export const fakeBadgeSync = {
+  $transaction: async () => [],
+  badgeType: { upsert: () => undefined },
+};
+
 export const authHeader = (uid: string) => ({ authorization: `Bearer token-${uid}` });

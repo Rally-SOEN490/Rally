@@ -8,6 +8,7 @@ import type { VerifyIdToken } from "./auth.ts";
 import type { Database } from "./db.ts";
 import type { ProfilePhotoStorage } from "./modules/users/photo-storage.ts";
 import { healthRoutes } from "./health.ts";
+import { syncBadgeCatalog } from "./modules/badges/repository.ts";
 import { organizerApplicationRoutes } from "./modules/organizer-applications/routes.ts";
 import { createTeamLeaver, createTeamLookup } from "./modules/teams/lookup.ts";
 import { teamRoutes } from "./modules/teams/routes.ts";
@@ -53,6 +54,9 @@ export const buildApp = async ({
   logger = false,
   organizerApplications = { reviewerEmails: [], appUrl: "http://localhost:8081" },
 }: AppOptions) => {
+  // Saves the badge list once here, so both the server and the tests have it
+  // and profile loads don't have to.
+  await syncBadgeCatalog(db);
   const app = Fastify({ logger });
   // Browsers only send the request methods listed here.
   await app.register(cors, { origin: corsOrigins, methods: ["GET", "POST", "PATCH", "DELETE"] });
