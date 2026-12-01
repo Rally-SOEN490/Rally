@@ -304,7 +304,9 @@ describe("GET /users/me", () => {
     });
   });
 
-  test("adds default badges when an existing profile has none", async () => {
+  // Badges are given when they're earned (for now, at sign-up), so loading the
+  // profile only reads them (#257).
+  test("does not give badges when the profile loads", async () => {
     await register("alice", { displayName: "Alice", ageConfirmed: true });
     await testDb.userBadge.deleteMany();
 
@@ -315,10 +317,11 @@ describe("GET /users/me", () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(response.json().badges).toHaveLength(12);
+    expect(response.json().badges).toEqual([]);
+    expect(await testDb.userBadge.count()).toBe(0);
   });
 
-  test("restores only the missing default badges", async () => {
+  test("restores only the missing default badges when sign-up is repeated", async () => {
     await register("alice", { displayName: "Alice", ageConfirmed: true });
     const user = await testDb.user.findUniqueOrThrow({ where: { firebaseUid: "alice" } });
     const [badgeToRemove] = await testDb.userBadge.findMany({
@@ -334,11 +337,7 @@ describe("GET /users/me", () => {
       },
     });
 
-    const response = await app.inject({
-      method: "GET",
-      url: "/users/me",
-      headers: authHeader("alice"),
-    });
+    const response = await register("alice", { displayName: "Alice", ageConfirmed: true });
 
     expect(response.statusCode).toBe(200);
     expect(response.json().badges).toHaveLength(12);
