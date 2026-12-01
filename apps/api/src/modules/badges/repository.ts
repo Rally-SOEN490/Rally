@@ -8,6 +8,7 @@ import { badgeCatalog } from "./catalog.ts";
 // buildApp() runs it once when the API starts, so reading a profile never has to.
 // It only updates badge types: giving a new badge type to users who already
 // exist needs a migration (see the backfill_sample_badges migration).
+// test/badge-migrations.test.ts fails when a new key has no migration.
 export const syncBadgeCatalog = (db: Database) =>
   db.$transaction(
     badgeCatalog.map((badge) => {
