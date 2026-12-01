@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Rally. All rights reserved.
+# AI contribution: 50% or more AI-generated
+
 # Dependencies and generated files
 **/node_modules
 **/.expo
@@ -6,6 +9,7 @@
 **/coverage
 **/android
 **/ios
+**/src/generated
 
 # Local configuration and secrets
 **/.env
@@ -15,3 +19,6 @@
 .git
 .github
 .vscode
+.codex
+.agents
+.aws

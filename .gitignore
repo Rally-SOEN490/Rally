@@ -17,3 +17,4 @@ Thumbs.db
 
 # Local agent scratch files; shared .agents/ files stay versioned.
 /.agents/local/
+/.codex/wiki-audit/
