@@ -130,6 +130,23 @@ Problems and rejected suggestions: `prisma format` rewrote the whole schema file
 
 ## Additional assisted work
 
+### RALLY-294: Timestamp preparation for video editing
+
+Issue: [#436](https://github.com/Rally-SOEN490/Rally/issues/436). Pull request:
+not yet published. Contributor-selected AI-contribution level: 50% or more AI-generated.
+
+OpenAI Codex generated the offline Python interval module and synthetic unit tests
+under `research/video_editing/`, and drafted the PR usage instructions. This partial increment
+validates original-recording timestamps, clamps padding, merges intervals, and
+calculates retained duration without reading media. Video export remains open.
+
+Verification: `python3 -B -m unittest discover -s research/video_editing/tests -v`
+passed all 13 tests on Python 3.14.7. The usage example produced `[8, 32)` and
+24 retained seconds. Tests cover invalid values and bounds, padding, ordering,
+duplicates, nesting, touching intervals, fractional seconds, duration without
+double counting, and input immutability. No app/API or real-footage checks ran.
+Contributor review and any further corrections/rejected suggestions remain pending.
+
 ### RALLY-115: Player browsing
 
 Issue: #137. Pull request: [#262](https://github.com/Rally-SOEN490/Rally/pull/262).
