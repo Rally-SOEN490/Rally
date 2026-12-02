@@ -10,3 +10,6 @@ void [Modal, ScrollView];
 
 // The screens show messages with the browser's alert(), which doesn't exist in tests.
 globalThis.alert = jest.fn();
+
+// Stands in for react-native-gesture-handler's native side (Assign teams drags rows).
+require("react-native-gesture-handler/jestSetup");

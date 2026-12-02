@@ -104,10 +104,14 @@ export type TournamentPage =
       isOrganizer: true;
       signUps: SignUps;
       organizerName: string;
-      divisions: BrowseDivision[];
+      divisions: OrganizerDivision[];
       myTeam: MyTeam | null;
       myJoinRequests: MyJoinRequest[];
     });
+
+// A division as its organizer sees it. `setup` says how far its Game set up
+// is: pools saved with every team assigned, and the playoff saved.
+export type OrganizerDivision = BrowseDivision & { setup?: { pools: boolean; playoffs: boolean } };
 
 // One of the viewer's join requests in a tournament (RALLY-38): still waiting,
 // or declined. Empty once they are on a team.

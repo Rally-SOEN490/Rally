@@ -176,6 +176,23 @@ export const tournamentPaths = {
   gameSetup: (id: string) => `/tournaments/${id}/game-setup` as Href,
   divisionSetup: (id: string, divisionId: string) =>
     `/tournaments/${id}/game-setup/${divisionId}` as Href,
+  // Opens a division's Game set up on its Playoffs tab.
+  divisionPlayoffs: (id: string, divisionId: string) =>
+    `/tournaments/${id}/game-setup/${divisionId}?tab=playoffs` as Href,
+  assignTeams: (id: string, divisionId: string) =>
+    `/tournaments/${id}/game-setup/${divisionId}/assign` as Href,
+  // `round` as written in addresses: "quarterfinal", "round-of-16"… The
+  // Playoffs tab passes its playoff name and the round's games, which may not
+  // be saved yet, for the screen's subtitle.
+  roundFormat: (
+    id: string,
+    divisionId: string,
+    round: string,
+    from?: { playoff: string; games: number },
+  ) =>
+    `/tournaments/${id}/game-setup/${divisionId}/rounds/${round}${
+      from ? `?playoff=${encodeURIComponent(from.playoff)}&games=${from.games}` : ""
+    }` as Href,
   teams: (id: string) => `/tournaments/${id}/teams` as Href,
   team: (id: string, teamId: string) => `/tournaments/${id}/teams/${teamId}` as Href,
   join: (id: string) => `/tournaments/${id}/join` as Href,

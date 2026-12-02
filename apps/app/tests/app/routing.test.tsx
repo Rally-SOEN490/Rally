@@ -63,7 +63,9 @@ const renderApp = (initialUrl = "/") =>
       "tournaments/new": () => <Text>New tournament screen</Text>,
       "tournaments/[id]/index": () => <Text>Tournament page</Text>,
       "tournaments/[id]/game-setup/index": () => <Text>Game set up divisions</Text>,
-      "tournaments/[id]/game-setup/[divisionId]": () => <Text>Division game set up</Text>,
+      "tournaments/[id]/game-setup/[divisionId]/index": () => <Text>Division game set up</Text>,
+      "tournaments/[id]/game-setup/[divisionId]/assign": () => <Text>Assign teams</Text>,
+      "tournaments/[id]/game-setup/[divisionId]/rounds/[round]": () => <Text>Round format</Text>,
     },
     { initialUrl },
   );
@@ -316,6 +318,8 @@ describe("the Rally account", () => {
 it.each([
   ["/tournaments/t1/game-setup", "Game set up divisions"],
   ["/tournaments/t1/game-setup/d1", "Division game set up"],
+  ["/tournaments/t1/game-setup/d1/assign", "Assign teams"],
+  ["/tournaments/t1/game-setup/d1/rounds/final", "Round format"],
 ])("lets a verified user open %s (the API decides who may)", async (url, expected) => {
   await renderApp(url);
   await act(async () => reportUser(verified));

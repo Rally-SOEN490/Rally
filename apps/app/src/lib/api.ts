@@ -90,7 +90,7 @@ export const apiErrorMessage = (error: unknown) =>
 // Pass null only for the few routes that work without logging in.
 export const request = async (
   user: User | null,
-  method: "GET" | "POST" | "PATCH" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: object,
 ) => {

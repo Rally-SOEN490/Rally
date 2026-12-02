@@ -8,6 +8,8 @@ import { MUTED } from "../styles";
 // Game set up in the Figma mock-ups (Mock-Up page, Nov 25). The rest comes
 // from the tournament page's styles.
 const CHIP = "#ecebe6";
+// A part of Game set up that is done: "✓ Pools".
+export const DONE = "#1c6942";
 
 export const gameSetupStyles = StyleSheet.create({
   // ---------- Picking a division ----------
@@ -37,8 +39,18 @@ export const gameSetupStyles = StyleSheet.create({
   },
   divisionName: { fontSize: 16, fontWeight: "700", color: INK },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
-  chip: { borderRadius: 8, backgroundColor: CHIP, paddingHorizontal: 8, paddingVertical: 3 },
   chipText: { fontSize: 12, fontWeight: "600", color: "#4b4b46" },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    borderRadius: 8,
+    backgroundColor: CHIP,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  chipDone: { backgroundColor: "#ddefe3" },
+  chipTextDone: { color: DONE, fontWeight: "700" },
   note: { fontSize: 13, color: MUTED, textAlign: "center", marginTop: 4 },
   // ---------- A division's Game set up ----------
   header: { flexDirection: "row", alignItems: "center", gap: 8 },

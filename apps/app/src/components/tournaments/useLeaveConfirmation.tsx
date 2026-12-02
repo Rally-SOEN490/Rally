@@ -56,5 +56,17 @@ export function useLeaveConfirmation(hasUnsavedChanges: boolean, message: string
     go();
   };
 
-  return { dialog, leaveWithoutAsking };
+  // For screens that ask with their own sheet instead of `dialog`, like
+  // Assign teams: whether it is asking, and its two answers.
+  const question = {
+    asking: pending !== null,
+    keepEditing: () => setPending(null),
+    leave: () => {
+      const action = pending;
+      setPending(null);
+      if (action) navigation.dispatch(action);
+    },
+  };
+
+  return { dialog, leaveWithoutAsking, question };
 }

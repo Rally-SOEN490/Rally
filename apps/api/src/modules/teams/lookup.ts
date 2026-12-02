@@ -22,6 +22,12 @@ export const createTeamLookup = (db: Database) => {
 
 export type TeamLookup = ReturnType<typeof createTeamLookup>;
 
+// What the game-setup module needs: the teams of some divisions, in sign-up
+// order, inside its transaction or not. app.ts passes it in.
+export const createDivisionTeamLookup = (db: Database) => ({
+  listInDivisions: createTeamRepository(db).listInDivisions,
+});
+
 // What the users module needs when an account is deleted: taking the player
 // off their teams, handing a captain's team to the next player, and deleting
 // any team left with no players.

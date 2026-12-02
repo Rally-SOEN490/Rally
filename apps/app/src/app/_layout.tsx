@@ -4,13 +4,17 @@
 import { Stack } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SessionProvider, useSession } from "@/lib/session";
 
 export default function RootLayout() {
+  // Gestures need this root, like dragging teams in Game set up's Assign teams.
   return (
-    <SessionProvider>
-      <RootNavigator />
-    </SessionProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SessionProvider>
+        <RootNavigator />
+      </SessionProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -73,7 +77,9 @@ function RootNavigator() {
         <Stack.Screen name="tournaments/[id]/divisions" />
         {/* Game set up: pools, playoffs and schedule. Only the organizer gets the tournament. */}
         <Stack.Screen name="tournaments/[id]/game-setup/index" />
-        <Stack.Screen name="tournaments/[id]/game-setup/[divisionId]" />
+        <Stack.Screen name="tournaments/[id]/game-setup/[divisionId]/index" />
+        <Stack.Screen name="tournaments/[id]/game-setup/[divisionId]/assign" />
+        <Stack.Screen name="tournaments/[id]/game-setup/[divisionId]/rounds/[round]" />
       </Stack.Protected>
     </Stack>
   );
