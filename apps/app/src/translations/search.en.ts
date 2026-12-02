@@ -80,5 +80,6 @@ export const searchCopy = {
   profileLinkHint: (name: string) => `Opens ${name}'s profile`,
   messageHint: "Player messaging is not available yet",
   moreInterests: "Show all interests",
+  matchingInterest: (label: string) => `${label}, matches your filters`,
   close: "Close",
 };
