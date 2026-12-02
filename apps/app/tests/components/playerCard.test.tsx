@@ -37,6 +37,19 @@ it("passes the selected stable player ID to supported actions", async () => {
   expect(message).toHaveBeenCalledWith("player-1");
 });
 
+it("links the player's name to their profile when the card can open it", async () => {
+  const view = jest.fn();
+  await render(<PlayerCard player={player} onViewProfile={view} />);
+  await userEvent.press(screen.getByRole("link", { name: "John Smith" }));
+  expect(view).toHaveBeenCalledWith("player-1");
+});
+
+it("leaves the name as plain text when profiles can't be opened", async () => {
+  await render(<PlayerCard player={player} />);
+  expect(screen.getByText("John Smith")).toBeOnTheScreen();
+  expect(screen.queryByRole("link")).not.toBeOnTheScreen();
+});
+
 it("shows supplied preferences and distinguishes zero statistics from unknown", async () => {
   await render(
     <PlayerCard
