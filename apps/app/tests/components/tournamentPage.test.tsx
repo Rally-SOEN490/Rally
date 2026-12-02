@@ -57,6 +57,7 @@ const forPlayer: TournamentPage = {
   isOrganizer: false,
   signUps: "OPEN",
   myTeam: null,
+  myJoinRequests: [],
 };
 
 // What its organizer gets.
@@ -80,6 +81,7 @@ beforeEach(() => {
   jest.mocked(getTournamentPage).mockReset();
   jest.mocked(signUpTeam).mockReset();
   jest.mocked(router.canGoBack).mockReturnValue(true);
+  jest.mocked(router.push).mockClear();
 });
 
 // ---------- What a player sees ----------
@@ -182,11 +184,12 @@ it("shows the organizer the teams of each division, and lets them sign up a team
   expect(screen.getByRole("button", { name: "Sign up" })).toBeOnTheScreen();
 });
 
-it("shows Registered teams greyed out until the list exists", async () => {
+it("opens the registered teams from the organizer's button", async () => {
   await show(forOrganizer);
 
-  expect(screen.getByRole("button", { name: "Registered teams" })).toBeDisabled();
-  expect(screen.getByText("The list of teams is coming soon")).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole("button", { name: "Registered teams" }));
+
+  expect(router.push).toHaveBeenCalledWith("/tournaments/t1/teams");
 });
 
 it("opens the list of divisions from Game set up", async () => {
@@ -284,4 +287,70 @@ it("goes back where it came from, or to Search when opened directly", async () =
   jest.mocked(router.canGoBack).mockReturnValue(false);
   await userEvent.press(screen.getByRole("button", { name: "Back" }));
   expect(router.replace).toHaveBeenCalledWith("/search");
+});
+
+// ---------- Joining a team (RALLY-38) and the team page (RALLY-46) ----------
+
+it("asks whether to create or join a team when signing up", async () => {
+  await show(forPlayer);
+
+  await userEvent.press(screen.getByRole("button", { name: "Sign up" }));
+
+  expect(await screen.findByRole("button", { name: "Create a team" })).toBeOnTheScreen();
+  expect(screen.getByText("You can be on only one team in this tournament.")).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole("button", { name: "Join a team" }));
+  expect(router.push).toHaveBeenCalledWith("/tournaments/t1/join");
+});
+
+it("opens Create a team straight away when asked to", async () => {
+  jest.mocked(getTournamentPage).mockResolvedValue(forPlayer);
+  await render(<TournamentPageScreen id="t1" startCreating />);
+
+  expect(await screen.findByRole("header", { name: "Create a team" })).toBeOnTheScreen();
+});
+
+it("doesn't open Create a team when sign-ups are closed", async () => {
+  jest.mocked(getTournamentPage).mockResolvedValue({ ...forPlayer, signUps: "CLOSED" });
+  await render(<TournamentPageScreen id="t1" startCreating />);
+
+  await screen.findByRole("header", { name: "Verdun Winter Cup" });
+  expect(screen.queryByRole("header", { name: "Create a team" })).not.toBeOnTheScreen();
+});
+
+it("shows the player's waiting and declined requests, each opening its team", async () => {
+  await show({
+    ...forPlayer,
+    myJoinRequests: [
+      { id: "r2", status: "PENDING", teamId: "team2", teamName: "Net Profits" },
+      { id: "r1", status: "DECLINED", teamId: "team1", teamName: "Sunbirds" },
+    ],
+  });
+
+  expect(screen.getByRole("header", { name: "Your join requests" })).toBeOnTheScreen();
+  expect(screen.getByText("Sunbirds declined your request")).toBeOnTheScreen();
+  await userEvent.press(screen.getByText("Waiting for Net Profits to answer"));
+  expect(router.push).toHaveBeenCalledWith("/tournaments/t1/teams/team2");
+});
+
+it("shows no requests card without requests", async () => {
+  await show(forPlayer);
+
+  expect(screen.queryByRole("header", { name: "Your join requests" })).not.toBeOnTheScreen();
+});
+
+it("opens the team's page from the viewer's team in the bottom bar", async () => {
+  await show({
+    ...forPlayer,
+    myTeam: {
+      id: "team1",
+      name: "Spike Lee",
+      divisionId: "d1",
+      divisionName: "6v6 Co-ed B",
+      isCaptain: false,
+    },
+  });
+
+  await userEvent.press(screen.getByText("You're on Spike Lee"));
+
+  expect(router.push).toHaveBeenCalledWith("/tournaments/t1/teams/team1");
 });

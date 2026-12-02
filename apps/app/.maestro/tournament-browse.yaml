@@ -1,0 +1,134 @@
+# AI declaration:
+# 50% or more AI-generated
+
+# Needs the tournament from apps/api/scripts/seed-e2e-tournament.ts.
+appId: com.rally.app
+---
+- runFlow:
+    file: login-and-home.yaml
+
+# Search, Tournaments: the seeded tournament and its card.
+- tapOn: "Search"
+- extendedWaitUntil:
+    visible: "Find your next game"
+    timeout: 10000
+- tapOn: "Tournaments"
+- scrollUntilVisible:
+    element:
+      text: "Maestro E2E Cup"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: "9:00 AM . 6:00 PM"
+- assertVisible: "Maestro Test Gym, 100 Rue Test"
+- assertVisible: "4v4 Co-ed"
+- assertVisible: "8 of 8 spots left"
+- assertVisible: "\\$120 per team"
+- assertVisible: "Register"
+
+# Search by name, venue and organizer.
+- scrollUntilVisible:
+    element:
+      text: "Search for events, venue, organizer"
+    direction: UP
+    timeout: 10000
+# The field keeps focus between searches, so eraseText clears it.
+- tapOn: "Search for events, venue, organizer"
+- inputText: "Maestro E2E Cup"
+- assertVisible: "Maestro E2E Cup"
+- eraseText: 40
+- inputText: "Maestro Test Gym"
+- assertVisible: "Maestro E2E Cup"
+- eraseText: 40
+- inputText: "Maestro E2E Organizer"
+- assertVisible: "Maestro E2E Cup"
+- eraseText: 40
+- inputText: "No tournament has this name"
+- assertVisible: "No matching tournaments"
+- assertNotVisible: "Maestro E2E Cup"
+- eraseText: 40
+- hideKeyboard
+
+# Filters, with the search narrowed to the four test tournaments.
+- tapOn: "Search for events, venue, organizer"
+- inputText: "Maestro E2E"
+- hideKeyboard
+- assertVisible: "4 results"
+
+# 6v6: the two tournaments with a 6v6 division. Removing the chip brings back all four.
+- tapOn: "Open filters"
+- extendedWaitUntil:
+    visible: "Filters"
+    timeout: 5000
+- tapOn: "6v6"
+- tapOn: "Show \\d+ results?"
+- assertVisible: "1 active filter"
+- assertVisible: "2 results"
+- assertVisible: "Maestro E2E 6s Classic"
+- assertNotVisible: "Maestro E2E Cup"
+- tapOn: "Remove 6v6 filter"
+- assertVisible: "4 results"
+
+# Next 7 days: only the 6s Classic, 5 days away.
+- tapOn: "Open filters"
+- extendedWaitUntil:
+    visible: "Filters"
+    timeout: 5000
+- tapOn: "Next 7 days"
+- tapOn: "Show \\d+ results?"
+- assertVisible: "1 result"
+- assertVisible: "Maestro E2E 6s Classic"
+- tapOn: "Clear all"
+- assertVisible: "4 results"
+
+# 4v4 and Women: one division must be both, so the Cup (4v4 co-ed) and Beach
+# Doubles (2v2 women) are hidden and only the Spring Open's 4v4 Women A matches.
+- tapOn: "Open filters"
+- extendedWaitUntil:
+    visible: "Filters"
+    timeout: 5000
+- tapOn: "4v4"
+- tapOn: "Women"
+- tapOn: "Show \\d+ results?"
+- assertVisible: "2 active filters"
+- assertVisible: "1 result"
+- assertVisible: "Maestro E2E Spring Open"
+- assertNotVisible: "Maestro E2E Cup"
+- assertNotVisible: "Maestro E2E Beach Doubles"
+- tapOn: "Clear all"
+- assertVisible: "4 results"
+
+# Under $50: only Beach Doubles ($40).
+- tapOn: "Open filters"
+- extendedWaitUntil:
+    visible: "Filters"
+    timeout: 5000
+- scrollUntilVisible:
+    element:
+      text: "Under \\$50"
+    direction: DOWN
+    timeout: 5000
+- tapOn: "Under \\$50"
+- tapOn: "Show \\d+ results?"
+- assertVisible: "1 result"
+- assertVisible: "Maestro E2E Beach Doubles"
+- assertVisible: "\\$40 per team"
+- tapOn: "Remove Under \\$50 filter"
+- assertVisible: "4 results"
+- scrollUntilVisible:
+    element:
+      text: "Maestro E2E Cup"
+    direction: DOWN
+    timeout: 20000
+
+# The tournament's page.
+- tapOn: "Maestro E2E Cup"
+- extendedWaitUntil:
+    visible: "by Maestro E2E Organizer"
+    timeout: 15000
+- assertVisible: "Maestro E2E Cup"
+- assertVisible: "Maestro Test Gym, 100 Rue Test"
+- assertVisible: "9:00 AM . 6:00 PM"
+- assertVisible: "4v4 Co-ed B · \\$120 / team"
+- assertVisible: "A tournament for the end-to-end tests."
+- assertVisible: "8 spots left"
+- assertVisible: "Sign up"

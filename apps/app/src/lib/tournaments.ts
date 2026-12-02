@@ -98,6 +98,7 @@ export type TournamentPage =
       signUps: SignUps;
       description: string | null;
       myTeam: MyTeam | null;
+      myJoinRequests: MyJoinRequest[];
     })
   | (Omit<OrganizerTournament, "divisions"> & {
       isOrganizer: true;
@@ -105,7 +106,17 @@ export type TournamentPage =
       organizerName: string;
       divisions: BrowseDivision[];
       myTeam: MyTeam | null;
+      myJoinRequests: MyJoinRequest[];
     });
+
+// One of the viewer's join requests in a tournament (RALLY-38): still waiting,
+// or declined. Empty once they are on a team.
+export type MyJoinRequest = {
+  id: string;
+  status: "PENDING" | "DECLINED";
+  teamId: string;
+  teamName: string;
+};
 
 export const getTournamentPage = (user: User, id: string): Promise<TournamentPage> =>
   request(user, "GET", `/tournaments/${id}`);
@@ -136,6 +147,127 @@ export const signUpTeam = (
   tournamentId: string,
   team: { divisionId: string; name: string },
 ): Promise<MyTeam> => request(user, "POST", `/tournaments/${tournamentId}/teams`, team);
+
+// ---------- Registered teams (RALLY-53) ----------
+
+// A player on a team. Only what anyone may see: no settings, email or account details.
+export type TeamPlayer = { id: string; displayName: string; isCaptain: boolean };
+
+// A team in the list. `paid` is only sent to the tournament's organizer.
+export type RegisteredTeam = {
+  id: string;
+  name: string;
+  // Whether players can ask to join it (RALLY-38).
+  openToJoinRequests: boolean;
+  players: TeamPlayer[];
+  paid?: boolean;
+};
+
+export type TeamListDivision = {
+  id: string;
+  name: string;
+  maxTeams: number;
+  // In the order they signed up.
+  teams: RegisteredTeam[];
+};
+
+export type TeamList = {
+  tournamentName: string;
+  isOrganizer: boolean;
+  // For "Join a team": the viewer's team, and the teams they asked to join.
+  myTeamId: string | null;
+  pendingTeamIds: string[];
+  divisions: TeamListDivision[];
+};
+
+// The teams signed up in a tournament, by division, with their players.
+export const getRegisteredTeams = (user: User, tournamentId: string): Promise<TeamList> =>
+  request(user, "GET", `/tournaments/${tournamentId}/teams`);
+
+// How many "Empty spot" rows a division shows: 10 of 15 teams leaves 5.
+export const emptySpotsIn = (division: TeamListDivision) =>
+  Math.max(0, division.maxTeams - division.teams.length);
+
+// ---------- A team's page and join requests (RALLY-46, RALLY-38) ----------
+
+// The longest message a player can add to a join request.
+export const JOIN_MESSAGE_MAX_LENGTH = 140;
+
+export type JoinRequestStatus = "PENDING" | "DECLINED";
+
+// A waiting request, as the captain sees it.
+export type JoinRequest = {
+  id: string;
+  player: { id: string; displayName: string };
+  message: string | null;
+  createdAt: string;
+};
+
+export type TeamPage = {
+  id: string;
+  name: string;
+  openToJoinRequests: boolean;
+  tournament: { id: string; name: string };
+  division: { id: string; name: string };
+  signUps: SignUps;
+  // The captain first, then by when they joined.
+  players: TeamPlayer[];
+  viewer: {
+    isCaptain: boolean;
+    isMember: boolean;
+    // On any team in this tournament, this one or another.
+    onATeamHere: boolean;
+    // The viewer's latest request to this team, if it is waiting or was declined.
+    request: { id: string; status: JoinRequestStatus } | null;
+    canAskToJoin: boolean;
+  };
+  // Only sent to the captain.
+  requests?: JoinRequest[];
+};
+
+export const getTeamPage = (user: User, tournamentId: string, teamId: string): Promise<TeamPage> =>
+  request(user, "GET", `/tournaments/${tournamentId}/teams/${teamId}`);
+
+// The captain's "Open to join requests" switch. Answers with the updated page.
+export const setTeamOpen = (
+  user: User,
+  tournamentId: string,
+  teamId: string,
+  openToJoinRequests: boolean,
+): Promise<TeamPage> =>
+  request(user, "PATCH", `/tournaments/${tournamentId}/teams/${teamId}`, { openToJoinRequests });
+
+export const askToJoinTeam = (
+  user: User,
+  tournamentId: string,
+  teamId: string,
+  message: string,
+): Promise<{ id: string; status: "PENDING" }> =>
+  request(user, "POST", `/tournaments/${tournamentId}/teams/${teamId}/join-requests`, {
+    message,
+  });
+
+export const answerJoinRequest = (
+  user: User,
+  tournamentId: string,
+  teamId: string,
+  requestId: string,
+  answer: "accept" | "decline",
+): Promise<{ id: string; status: "ACCEPTED" | "DECLINED" }> =>
+  request(
+    user,
+    "POST",
+    `/tournaments/${tournamentId}/teams/${teamId}/join-requests/${requestId}/${answer}`,
+  );
+
+// "Chloé M." → "CM", for a player's round avatar.
+export const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0].toLocaleUpperCase())
+    .join("");
 
 // ---------- What a card shows ----------
 

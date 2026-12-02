@@ -4,7 +4,7 @@
 import { afterAll, expect, test } from "vitest";
 import { buildApp } from "../src/app.ts";
 import type { Database } from "../src/db.ts";
-import { buildTestApp, testDb } from "./helpers.ts";
+import { buildTestApp, fakeBadgeSync, testDb } from "./helpers.ts";
 
 const app = await buildTestApp();
 afterAll(async () => {
@@ -20,7 +20,10 @@ test("reports ok when the database is reachable", async () => {
 });
 
 test("reports a problem when the database can't be reached", async () => {
+  // The database was there when the API started (buildApp saves the badge
+  // list), then went away.
   const brokenDb = {
+    ...fakeBadgeSync,
     $queryRaw: () => Promise.reject(new Error("Can't reach database server")),
   } as unknown as Database;
   const brokenApp = await buildApp({

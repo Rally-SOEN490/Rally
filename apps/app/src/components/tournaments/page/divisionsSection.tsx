@@ -4,6 +4,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
+import { tournamentPaths } from "@/lib/organizer-tournaments";
 import { summarizeDivisions, type TournamentPage } from "@/lib/tournaments";
 import { tournamentCopy } from "@/translations/tournaments.en";
 import { divisionDetail, gameSetupPath, spotsLeftIn } from "./pageModel";
@@ -11,8 +12,7 @@ import { pageStyles } from "./pageStyles";
 
 const copy = tournamentCopy.page;
 
-// The teams in the tournament. Team lists don't exist yet (RALLY-53), so
-// nothing here opens anything: no "See all", no arrows.
+// Division rows show capacity. The organizer opens the team list separately.
 export function DivisionsSection({ page }: { page: TournamentPage }) {
   const { divisions } = page;
   if (divisions.length === 0) return null;
@@ -57,22 +57,16 @@ export function DivisionsSection({ page }: { page: TournamentPage }) {
   );
 }
 
-// The organizer's "Registered teams" button, greyed out until the list exists (RALLY-53).
-export function RegisteredTeams() {
+// The organizer's "Registered teams" button: opens the teams and their players (RALLY-53).
+export function RegisteredTeams({ tournamentId }: { tournamentId: string }) {
   return (
-    <View style={{ gap: 12 }}>
-      <View
-        accessible
-        accessibilityRole="button"
-        accessibilityState={{ disabled: true }}
-        accessibilityLabel={copy.registeredTeams}
-        accessibilityHint={copy.registeredTeamsSoon}
-        style={pageStyles.soonButton}
-      >
-        <Text style={pageStyles.soonButtonText}>{copy.registeredTeams}</Text>
-      </View>
-      <Text style={pageStyles.soonHint}>{copy.registeredTeamsSoon}</Text>
-    </View>
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => router.push(tournamentPaths.teams(tournamentId))}
+      style={({ pressed }) => [pageStyles.outlineButton, pressed && pageStyles.pressed]}
+    >
+      <Text style={pageStyles.outlineButtonText}>{copy.registeredTeams}</Text>
+    </Pressable>
   );
 }
 

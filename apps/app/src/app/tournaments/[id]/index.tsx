@@ -4,8 +4,9 @@
 import { useLocalSearchParams } from "expo-router";
 import { TournamentPageScreen } from "@/components/tournaments/page/tournamentPageScreen";
 
-// A tournament's page, for players and its organizer.
+// A tournament's page, for players and its organizer. `?create=1` opens
+// "Create a team" (from "None fit? Create a team" on Join a team).
 export default function TournamentPage() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  return <TournamentPageScreen id={id} />;
+  const { id, create } = useLocalSearchParams<{ id: string; create?: string }>();
+  return <TournamentPageScreen id={id} startCreating={create === "1"} />;
 }

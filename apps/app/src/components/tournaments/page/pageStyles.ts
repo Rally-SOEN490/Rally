@@ -46,16 +46,15 @@ export const pageStyles = StyleSheet.create({
   about: { fontSize: 15, lineHeight: 22, color: INK, padding: 16 },
   divisionRow: { padding: 14, gap: 2 },
   faded: { color: FADED },
-  soonButton: {
+  outlineButton: {
     minHeight: 48,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#d6d8d2",
+    borderColor: GREEN,
     alignItems: "center",
     justifyContent: "center",
   },
-  soonButtonText: { fontSize: 15, fontWeight: "600", color: FADED },
-  soonHint: { fontSize: 13, color: MUTED, textAlign: "center", marginTop: -6 },
+  outlineButtonText: { fontSize: 15, fontWeight: "600", color: GREEN },
   // ---------- Bottom bar ----------
   bar: { backgroundColor: "#ffffff", borderTopWidth: 1, borderTopColor: "#e4e4de" },
   barRow: {

@@ -62,8 +62,11 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="awards" />
         <Stack.Screen name="settings" />
-        {/* A tournament's page, for players and its organizer. */}
+        {/* A tournament's page, its registered teams, a team's page, and joining a team. */}
         <Stack.Screen name="tournaments/[id]/index" />
+        <Stack.Screen name="tournaments/[id]/teams/index" />
+        <Stack.Screen name="tournaments/[id]/teams/[teamId]" />
+        <Stack.Screen name="tournaments/[id]/join" />
         {/* Setting up a tournament. The API only lets organizers and admins in. */}
         <Stack.Screen name="tournaments/new" />
         <Stack.Screen name="tournaments/[id]/setup" />

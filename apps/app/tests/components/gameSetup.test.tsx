@@ -54,6 +54,7 @@ const tournament: OrganizerPage = {
   isOrganizer: true,
   signUps: "CLOSED",
   myTeam: null,
+  myJoinRequests: [],
 };
 
 const oneDivision: OrganizerPage = { ...tournament, divisions: [division({})] };

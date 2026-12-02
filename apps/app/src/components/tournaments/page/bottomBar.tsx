@@ -45,14 +45,22 @@ export function BottomBar({ page, onSignUp }: { page: TournamentPage; onSignUp: 
         )}
         {bar.kind === "message" && <Text style={pageStyles.barMessage}>{bar.text}</Text>}
         {bar.kind === "myTeam" && (
-          // Announced when it replaces Sign up, so a screen reader hears the sign-up worked.
-          <View style={pageStyles.barTeam} accessible accessibilityLiveRegion="polite">
+          // Announced when it replaces Sign up, so a screen reader hears the sign-up
+          // worked. Opens the team's page (RALLY-46).
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint={copy.viewMyTeam}
+            accessibilityLiveRegion="polite"
+            onPress={() => router.push(tournamentPaths.team(page.id, bar.teamId))}
+            style={({ pressed }) => [pageStyles.barTeam, pressed && pageStyles.pressed]}
+          >
             <Ionicons name="checkmark-circle" size={24} color={GREEN} />
             <View style={pageStyles.rowText}>
               <Text style={pageStyles.barStrong}>{bar.title}</Text>
               <Text style={pageStyles.rowDetail}>{bar.detail}</Text>
             </View>
-          </View>
+            <Ionicons name="chevron-forward" size={20} color={GREEN} />
+          </Pressable>
         )}
         {bar.kind === "draft" && (
           <>

@@ -9,16 +9,28 @@ appId: com.rally.app
     when:
       visible: "DEVELOPMENT SERVERS"
     commands:
-      - tapOn: "http://"
-      - eraseText: 100
-      - inputText: "http://10.0.2.2:8081"
-      - tapOn: "Connect"
+      - tapOn: "http://.*"
+      - runFlow:
+          when:
+            visible: "Connect"
+          commands:
+            - tapOn: "Connect"
       - runFlow:
           when:
             visible: "Continue"
           commands:
             - tapOn:
                 point: "92%,13%"
+# On a fresh install, the developer menu can open after the app has loaded.
+- extendedWaitUntil:
+    visible: "This is the developer menu.*"
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      visible: "This is the developer menu.*"
+    commands:
+      - tapOn: "Continue"
 
 - extendedWaitUntil:
     visible: "Log in"

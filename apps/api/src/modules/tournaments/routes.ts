@@ -111,6 +111,12 @@ export const tournamentRoutes: FastifyPluginAsync<{
     tournaments.getPage(request.firebaseUid, request.params.id),
   );
 
+  // Its registered teams and their players (RALLY-53). Same rule as the page;
+  // the organizer also sees which teams have paid.
+  app.get<Id>("/:id/teams", { schema: { params: tournamentParams } }, (request) =>
+    tournaments.listTeams(request.firebaseUid, request.params.id),
+  );
+
   // The rest are for organizers and admins. Hooks added inside this register
   // only apply to the routes inside it.
   await app.register(async (organizer) => {

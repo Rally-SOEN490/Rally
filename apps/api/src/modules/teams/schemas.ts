@@ -2,6 +2,7 @@
 // AI contribution: 50% or more AI-generated
 
 import { singleLine, uuid } from "../../request-schemas.ts";
+import { joinMessageMaxLength } from "./join-requests.ts";
 import { teamNameMaxLength } from "./rules.ts";
 
 // Request schemas for the team routes. Fastify checks requests against them
@@ -23,4 +24,36 @@ export const signUpBody = {
   propertyNames: { enum: Object.keys(signUpProperties) },
   required: Object.keys(signUpProperties),
   properties: signUpProperties,
+} as const;
+
+export const teamParams = {
+  type: "object",
+  required: ["id", "teamId"],
+  properties: { id: uuid, teamId: uuid },
+} as const;
+
+export const requestParams = {
+  type: "object",
+  required: ["id", "teamId", "requestId"],
+  properties: { id: uuid, teamId: uuid, requestId: uuid },
+} as const;
+
+// PATCH /tournaments/:id/teams/:teamId: the captain's "Open to join requests" switch.
+export const teamChangeBody = {
+  type: "object",
+  additionalProperties: false,
+  propertyNames: { enum: ["openToJoinRequests"] },
+  required: ["openToJoinRequests"],
+  properties: { openToJoinRequests: { type: "boolean" } },
+} as const;
+
+// POST …/join-requests: an optional one-line message for the captain. Blank is
+// allowed and means no message; the service removes spaces around it.
+export const joinRequestBody = {
+  type: "object",
+  additionalProperties: false,
+  propertyNames: { enum: ["message"] },
+  properties: {
+    message: { type: "string", maxLength: joinMessageMaxLength, pattern: "^\\P{Cc}*$" },
+  },
 } as const;
