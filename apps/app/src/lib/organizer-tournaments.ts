@@ -173,6 +173,9 @@ export const tournamentPaths = {
   page: (id: string) => `/tournaments/${id}` as Href,
   setup: (id: string) => `/tournaments/${id}/setup` as Href,
   divisions: (id: string) => `/tournaments/${id}/divisions` as Href,
+  gameSetup: (id: string) => `/tournaments/${id}/game-setup` as Href,
+  divisionSetup: (id: string, divisionId: string) =>
+    `/tournaments/${id}/game-setup/${divisionId}` as Href,
   teams: (id: string) => `/tournaments/${id}/teams` as Href,
   team: (id: string, teamId: string) => `/tournaments/${id}/teams/${teamId}` as Href,
   join: (id: string) => `/tournaments/${id}/join` as Href,

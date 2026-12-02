@@ -1,23 +1,18 @@
 // Copyright (c) 2026 Rally. All rights reserved.
 // AI contribution: 50% or more AI-generated
 
-import { Ionicons } from "@expo/vector-icons";
-import { router, type Href } from "expo-router";
+import type { Href } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import type { User } from "firebase/auth";
 import { ApiError, apiErrorMessage } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import { GREEN } from "../styles";
-import { pageStyles } from "../page/pageStyles";
+import { BackButton, PageStatus, type LoadState } from "../page/loadPage";
 
 // Loading, failing and retrying, shared by the team screens.
 
-export type Loaded<T> =
-  | { kind: "loading" }
-  | { kind: "failed"; message: string; canRetry: boolean }
-  | { kind: "ready"; data: T };
+export { BackButton };
+
+export type Loaded<T> = LoadState | { kind: "ready"; data: T };
 
 // Loads `fetch` once the user is known, with retry. A 404 (the tournament or
 // team doesn't exist, or is a draft that isn't theirs) can't be retried.
@@ -69,21 +64,6 @@ export function useLoaded<T>(fetch: (user: User) => Promise<T>, key: string) {
   return { loaded, retry, reload, show };
 }
 
-// Back to the previous screen; to `fallback` when there is none, as when the
-// screen was opened from a link on the web.
-export function BackButton({ label, fallback }: { label: string; fallback: Href }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={() => (router.canGoBack() ? router.back() : router.replace(fallback))}
-      style={pageStyles.backButton}
-    >
-      <Ionicons name="chevron-back" size={22} color={GREEN} />
-    </Pressable>
-  );
-}
-
 // The whole screen while loading or after a failure.
 export function LoadStatus({
   loaded,
@@ -91,37 +71,18 @@ export function LoadStatus({
   back,
   copy,
 }: {
-  loaded: Exclude<Loaded<unknown>, { kind: "ready" }>;
+  loaded: LoadState;
   retry: () => void;
   back: { label: string; fallback: Href };
   copy: { loading: string; retry: string };
 }) {
   return (
-    <SafeAreaView style={pageStyles.screen}>
-      <View style={{ padding: 16 }}>
-        <BackButton {...back} />
-      </View>
-      <View style={pageStyles.center} accessibilityLiveRegion="polite">
-        {loaded.kind === "loading" ? (
-          <>
-            <ActivityIndicator color={GREEN} />
-            <Text style={pageStyles.status}>{copy.loading}</Text>
-          </>
-        ) : (
-          <>
-            <Text style={pageStyles.error}>{loaded.message}</Text>
-            {loaded.canRetry && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={retry}
-                style={pageStyles.secondaryButton}
-              >
-                <Text style={pageStyles.secondaryText}>{copy.retry}</Text>
-              </Pressable>
-            )}
-          </>
-        )}
-      </View>
-    </SafeAreaView>
+    <PageStatus
+      loaded={loaded}
+      retry={retry}
+      fallback={back.fallback}
+      backLabel={back.label}
+      statusCopy={copy}
+    />
   );
 }
