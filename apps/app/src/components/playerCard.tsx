@@ -111,9 +111,33 @@ function PlayerMetrics({ player, fonts = {} }: Props) {
   );
 }
 
+// The player's name, which opens their profile when the card can.
+function PlayerName({ player, fonts = {}, onViewProfile }: Props) {
+  const name = player.displayName.trim() || copy.player;
+  const text = (
+    <Text
+      style={[styles.name, { fontFamily: fonts.semibold }]}
+      numberOfLines={1}
+      accessibilityLabel={name}
+    >
+      {name}
+    </Text>
+  );
+  if (!onViewProfile) return text;
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={name}
+      accessibilityHint={copy.profileLinkHint(name)}
+      onPress={() => onViewProfile(player.id)}
+    >
+      {text}
+    </Pressable>
+  );
+}
+
 function PlayerHeader(props: Props) {
   const { player, fonts = {} } = props;
-  const name = player.displayName.trim() || copy.player;
   return (
     <View style={styles.header}>
       <View style={styles.avatar} accessible={false}>
@@ -122,13 +146,7 @@ function PlayerHeader(props: Props) {
         </Text>
       </View>
       <View style={styles.identity}>
-        <Text
-          style={[styles.name, { fontFamily: fonts.semibold }]}
-          numberOfLines={1}
-          accessibilityLabel={name}
-        >
-          {name}
-        </Text>
+        <PlayerName {...props} />
         <PlayerMetrics {...props} />
       </View>
     </View>

@@ -24,6 +24,8 @@ type Props = {
   filters?: PlayerFilters;
   sort?: PlayerSort;
   viewerInterests?: SavedInterests;
+  // Opens a player's profile, from their name or View profile.
+  onOpenPlayer?: (id: string) => void;
 };
 
 function Message({
@@ -65,6 +67,7 @@ export function PlayerDirectory({
   filters = emptyPlayerFilters(),
   sort = "recommended",
   viewerInterests,
+  onOpenPlayer,
 }: Props) {
   const visible = filterPlayers(players, query, filters, sort, viewerInterests);
   if (loading) return <Message title={copy.loading} loading />;
@@ -86,6 +89,7 @@ export function PlayerDirectory({
           key={player.id}
           player={cardData(player)}
           fonts={fonts}
+          onViewProfile={onOpenPlayer}
           highlightedFormat={
             PROFILE_FORMATS.find(
               (format) =>
