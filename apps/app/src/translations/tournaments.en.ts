@@ -189,7 +189,7 @@ export const tournamentCopy = {
     divisionLabel: (division: string, teams: string) => `${division}, ${teams}`,
     noDivisions: "This tournament has no divisions yet. Add one in its setup first.",
     eachDivision: "Each division has its own pools, playoffs and schedule.",
-    divisionNotFound: "This division isn't in the tournament anymore.",
+    divisionNotFound: "This division couldn't be found in this tournament.",
     teamsRegistered: (count: number) => `${count} ${count === 1 ? "team" : "teams"} registered`,
     tabs: { pools: "Pools", playoffs: "Playoffs", schedule: "Schedule" },
     // What each tab will hold, until it is built.

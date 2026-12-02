@@ -217,6 +217,14 @@ it("offers to continue setting up a draft", async () => {
   expect(router.push).toHaveBeenCalledWith("/tournaments/t1/setup");
 });
 
+it("offers Game set up alongside Continue setup on a draft with divisions", async () => {
+  await show({ ...forOrganizer, status: "DRAFT", signUps: "NOT_OPEN" });
+
+  expect(screen.getByRole("button", { name: "Continue setup" })).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole("button", { name: "Game set up" }));
+  expect(router.push).toHaveBeenCalledWith("/tournaments/t1/game-setup");
+});
+
 it("shows what's still missing from a bare draft", async () => {
   await show({
     ...forOrganizer,

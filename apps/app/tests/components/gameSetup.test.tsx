@@ -186,7 +186,7 @@ it("says when the division isn't in the tournament", async () => {
   await render(<GameSetupScreen id="t1" divisionId="gone" />);
 
   expect(
-    await screen.findByText("This division isn't in the tournament anymore."),
+    await screen.findByText("This division couldn't be found in this tournament."),
   ).toBeOnTheScreen();
   expect(screen.queryByRole("button", { name: "Try again" })).not.toBeOnTheScreen();
 });
