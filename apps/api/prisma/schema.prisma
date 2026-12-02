@@ -243,8 +243,14 @@ model Division {
   priceCents   Int             @map("price_cents")
   createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+  // Every pool of a division uses the same format (RALLY-79).
+  poolFormat   PoolFormat      @default(NORMAL) @map("pool_format")
   tournament   Tournament      @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   teams        Team[]
+  // Game set up (RALLY-79, RALLY-81).
+  pools         Pool[]
+  playoff       Playoff?
+  playoffRounds PlayoffRoundFormat[]
 
   @@unique([tournamentId, name])
   // Lets a team point at its division and tournament together, so the database
@@ -274,10 +280,15 @@ model Team {
   division     Division     @relation(fields: [divisionId, tournamentId], references: [id, tournamentId], onDelete: Cascade)
   members      TeamMember[]
   joinRequests TeamJoinRequest[]
+  // Its pool and seed in the division's assignment (RALLY-79). At most one.
+  poolSlots    PoolTeam[]
 
   @@unique([tournamentId, nameKey])
   // Lets a member row repeat the team's tournament (see TeamMember).
   @@unique([id, tournamentId])
+  // Lets a pool slot repeat the team's division, so a team can only be placed
+  // in a pool of its own division (see PoolTeam).
+  @@unique([id, divisionId])
   @@index([divisionId])
   @@map("teams")
 }
@@ -333,4 +344,112 @@ model TeamJoinRequest {
   @@index([tournamentId, userId])
   @@index([userId])
   @@map("team_join_requests")
+}
+
+// ---------- Game set up (RALLY-79, RALLY-81) ----------
+// See docs/architecture/tournaments.md, "Game set up". The match format columns
+// and their ranges are the same in pools and playoff rounds; checks written by
+// hand in the migration keep them in range.
+
+// How a division's pools play. Stored on the division: all its pools share it.
+enum PoolFormat {
+  NORMAL
+  // Teams also play teams from other pools. The matchups are still to decide
+  // (a spike): only the choice is stored for now.
+  CROSS_POOL
+
+  @@map("pool_format")
+}
+
+// A playoff round. Each has its own match format.
+enum PlayoffRound {
+  ROUND_OF_16
+  QUARTERFINAL
+  SEMIFINAL
+  FINAL
+
+  @@map("playoff_round")
+}
+
+// One pool of a division, like "Pool A" with 6 teams. A division has pools once
+// its organizer saves them.
+model Pool {
+  id                String     @id @default(uuid()) @db.Uuid
+  divisionId        String     @map("division_id") @db.Uuid
+  // 1 to 30 characters, with no spaces around it.
+  name              String
+  // The name in lower case, so "Pool A" and "pool a" can't both exist.
+  nameKey           String     @map("name_key")
+  // Display order from 0: Pool A, B, C…
+  position          Int
+  // How many teams the pool holds, 2 or more.
+  teamCount         Int        @map("team_count")
+  setsPerMatch      Int        @map("sets_per_match")
+  pointsToWin       Int        @map("points_to_win")
+  // Null means no cap.
+  pointCap          Int?       @map("point_cap")
+  timeoutsPerTeam   Int        @map("timeouts_per_team")
+  timeoutSeconds    Int        @map("timeout_seconds")
+  changeoverMinutes Int        @map("changeover_minutes")
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+  division          Division   @relation(fields: [divisionId], references: [id], onDelete: Cascade)
+  teams             PoolTeam[]
+
+  @@unique([divisionId, nameKey])
+  @@unique([divisionId, position])
+  // Lets a pool slot repeat the pool's division (see PoolTeam).
+  @@unique([id, divisionId])
+  @@map("pools")
+}
+
+// The assignment: a team in a pool, with its seed (1 = top seed). The division
+// is copied so the database checks the team and the pool share it.
+model PoolTeam {
+  poolId     String @map("pool_id") @db.Uuid
+  divisionId String @map("division_id") @db.Uuid
+  teamId     String @map("team_id") @db.Uuid
+  seed       Int
+  pool       Pool   @relation(fields: [poolId, divisionId], references: [id, divisionId], onDelete: Cascade)
+  team       Team   @relation(fields: [teamId, divisionId], references: [id, divisionId], onDelete: Cascade)
+
+  @@id([poolId, teamId])
+  // A team is in one pool at most.
+  @@unique([teamId])
+  @@unique([poolId, seed])
+  @@map("pool_teams")
+}
+
+// A division's playoff (single elimination). Saved once its organizer saves it.
+model Playoff {
+  divisionId     String   @id @map("division_id") @db.Uuid
+  // 1 to 40 characters, like "Gold bracket".
+  name           String
+  // 2, 4, 8 or 16.
+  teamCount      Int      @map("team_count")
+  // Only with 4 or more teams: the semifinal losers play for bronze.
+  thirdPlaceGame Boolean  @map("third_place_game")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  division       Division @relation(fields: [divisionId], references: [id], onDelete: Cascade)
+
+  @@map("playoffs")
+}
+
+// One playoff round's match format. A missing row means the default format.
+// Kept for every round, used or not, so 8 → 16 → 8 teams keeps them.
+model PlayoffRoundFormat {
+  divisionId        String       @map("division_id") @db.Uuid
+  round             PlayoffRound
+  setsPerMatch      Int          @map("sets_per_match")
+  pointsToWin       Int          @map("points_to_win")
+  pointCap          Int?         @map("point_cap")
+  timeoutsPerTeam   Int          @map("timeouts_per_team")
+  timeoutSeconds    Int          @map("timeout_seconds")
+  changeoverMinutes Int          @map("changeover_minutes")
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+  division          Division     @relation(fields: [divisionId], references: [id], onDelete: Cascade)
+
+  @@id([divisionId, round])
+  @@map("playoff_round_formats")
 }

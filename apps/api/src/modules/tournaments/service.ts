@@ -18,6 +18,7 @@ import {
   type Accounts,
   type Deps,
   type DivisionInput,
+  type GameSetup,
   type Stored,
   type Teams,
   type TournamentInput,
@@ -82,7 +83,17 @@ const getPage = async (deps: Deps, firebaseUid: string, tournamentId: string) =>
   const myJoinRequests =
     account && !myTeam ? await deps.teams.listRequestsOf(tournament.id, account.id) : [];
   const counts = await countTeams(deps, [tournament]);
-  return toPageResponse(tournament, { isOrganizer, myTeam, myJoinRequests }, counts, deps.now());
+  // Only the organizer sees how far Game set up is.
+  const progress = isOrganizer
+    ? await deps.gameSetup.progressByDivision(tournament.divisions.map(({ id }) => id))
+    : undefined;
+  return toPageResponse(
+    tournament,
+    { isOrganizer, myTeam, myJoinRequests },
+    counts,
+    deps.now(),
+    progress,
+  );
 };
 
 // A tournament's registered teams and their players (RALLY-53). Whoever may see
@@ -193,6 +204,7 @@ export const createTournamentService = (dependencies: {
   tournaments: TournamentRepository;
   accounts: Accounts;
   teams: Teams;
+  gameSetup: GameSetup;
   now?: () => Date;
 }) => {
   const deps: Deps = { ...dependencies, now: dependencies.now ?? (() => new Date()) };

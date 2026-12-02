@@ -28,13 +28,16 @@ const askPermission = (origin: string, method: string) =>
     },
   });
 
-test.each(["GET", "POST", "PATCH", "DELETE"])("lets the app send %s requests", async (method) => {
-  const response = await askPermission("http://localhost:8081", method);
+test.each(["GET", "POST", "PUT", "PATCH", "DELETE"])(
+  "lets the app send %s requests",
+  async (method) => {
+    const response = await askPermission("http://localhost:8081", method);
 
-  expect(response.statusCode).toBe(204);
-  expect(response.headers["access-control-allow-origin"]).toBe("http://localhost:8081");
-  expect(response.headers["access-control-allow-methods"]).toContain(method);
-});
+    expect(response.statusCode).toBe(204);
+    expect(response.headers["access-control-allow-origin"]).toBe("http://localhost:8081");
+    expect(response.headers["access-control-allow-methods"]).toContain(method);
+  },
+);
 
 test("doesn't let other websites call the API", async () => {
   const response = await askPermission("https://evil.example", "DELETE");
