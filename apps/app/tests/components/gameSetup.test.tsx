@@ -7,61 +7,41 @@ import type { User } from "firebase/auth";
 import { DivisionPickerScreen } from "@/components/tournaments/gameSetup/divisionPicker";
 import { GameSetupScreen } from "@/components/tournaments/gameSetup/gameSetupScreen";
 import { ApiError } from "@/lib/api";
-import { getOrganizerPage, type BrowseDivision, type OrganizerPage } from "@/lib/tournaments";
+import { getGameSetup } from "@/lib/game-setup";
+import { getOrganizerPage, type OrganizerPage } from "@/lib/tournaments";
 import { useSession } from "@/lib/session";
 import { fakeSession } from "../fake-session";
+import { division, emptySetup, oneDivision, tournament } from "../game-setup-fixtures";
 
-jest.mock("expo-router", () => ({
-  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn() },
-  Redirect: jest.fn(() => null),
-}));
+jest.mock("expo-router", () => {
+  const { useEffect } = jest.requireActual("react");
+  return {
+    router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn() },
+    Redirect: jest.fn(() => null),
+    useNavigation: () => ({ dispatch: jest.fn() }),
+    // Runs once the screen is shown, as when it comes into view.
+    useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+  };
+});
+jest.mock("expo-router/react-navigation", () => ({ usePreventRemove: jest.fn() }));
 jest.mock("@/lib/session", () => ({ useSession: jest.fn() }));
 jest.mock("@/lib/tournaments", () => ({
   ...jest.requireActual("@/lib/tournaments"),
   getOrganizerPage: jest.fn(),
 }));
-
-const division = (overrides: Partial<BrowseDivision>): BrowseDivision => ({
-  id: "d1",
-  name: "4v4 Co-ed C / C+",
-  format: "4v4",
-  type: "coed",
-  levels: ["C", "C+"],
-  maxTeams: 12,
-  priceCents: 10000,
-  registeredTeams: 12,
-  ...overrides,
-});
-
-const tournament: OrganizerPage = {
-  id: "t1",
-  status: "PUBLISHED",
-  name: "CKVC Holiday 4s",
-  location: "Collège de Maisonneuve",
-  courts: 3,
-  description: null,
-  startsAt: "2027-11-29T12:00",
-  endsAt: "2027-11-29T18:00",
-  registrationOpensAt: "2027-11-01T12:00",
-  registrationClosesAt: "2027-11-15T23:59",
-  publishedAt: "2027-10-01T12:00:00.000Z",
-  registeredTeams: 13,
-  organizerName: "Hoang",
-  divisions: [
-    division({}),
-    division({ id: "d2", name: "4v4 Women's B", levels: ["B"], maxTeams: 8, registeredTeams: 1 }),
-  ],
-  isOrganizer: true,
-  signUps: "CLOSED",
-  myTeam: null,
-  myJoinRequests: [],
-};
-
-const oneDivision: OrganizerPage = { ...tournament, divisions: [division({})] };
+jest.mock("@/lib/game-setup", () => ({
+  ...jest.requireActual("@/lib/game-setup"),
+  getGameSetup: jest.fn(),
+}));
 
 beforeEach(() => {
   jest.mocked(useSession).mockReturnValue(fakeSession({ user: {} as User }));
   jest.mocked(getOrganizerPage).mockReset();
+  jest
+    .mocked(getGameSetup)
+    .mockImplementation(async (_, __, divisionId) =>
+      divisionId === "d2" ? emptySetup(1, "4v4 Women's B") : emptySetup(),
+    );
   jest.mocked(router.canGoBack).mockReturnValue(true);
 });
 
@@ -83,6 +63,21 @@ it("lists the divisions to pick from", async () => {
   expect(
     screen.getByText("Each division has its own pools, playoffs and schedule."),
   ).toBeOnTheScreen();
+});
+
+it("checks the parts of a division that are done (V1)", async () => {
+  await showPicker({
+    ...tournament,
+    divisions: [
+      { ...division({}), setup: { pools: true, playoffs: false } },
+      { ...division({ id: "d2", name: "4v4 Women's B" }), setup: { pools: false, playoffs: true } },
+    ],
+  });
+
+  expect(await screen.findByLabelText("Pools, done")).toBeOnTheScreen();
+  expect(screen.getByLabelText("Playoffs, done")).toBeOnTheScreen();
+  expect(screen.getAllByLabelText("Pools")).toHaveLength(1);
+  expect(screen.queryByLabelText("Schedule, done")).not.toBeOnTheScreen();
 });
 
 it("opens the division picked", async () => {
@@ -156,23 +151,24 @@ it("shows the division, opened on Pools", async () => {
   expect(screen.getByRole("tab", { name: "Pools" })).toBeSelected();
   expect(screen.getByRole("tab", { name: "Playoffs" })).not.toBeSelected();
   expect(screen.getByRole("tab", { name: "Schedule" })).not.toBeSelected();
-  expect(screen.getByText("Pools are coming soon")).toBeOnTheScreen();
+  expect(screen.getByText("POOL A")).toBeOnTheScreen();
 });
 
-it("switches between Pools, Playoffs and Schedule", async () => {
+it("switches between Pools, Playoffs and Schedule, keeping unsaved edits", async () => {
   await showDivision(tournament);
+  await userEvent.press(screen.getByRole("button", { name: "Add pool" }));
 
   await userEvent.press(screen.getByRole("tab", { name: "Playoffs" }));
   expect(screen.getByRole("tab", { name: "Playoffs" })).toBeSelected();
   expect(screen.getByRole("tab", { name: "Pools" })).not.toBeSelected();
-  expect(screen.getByText("Playoffs are coming soon")).toBeOnTheScreen();
+  expect(screen.getByText("12 teams in 2 pools")).toBeOnTheScreen();
 
   await userEvent.press(screen.getByRole("tab", { name: "Schedule" }));
   expect(screen.getByRole("tab", { name: "Schedule" })).toBeSelected();
   expect(screen.getByText("The schedule is coming soon")).toBeOnTheScreen();
 
   await userEvent.press(screen.getByRole("tab", { name: "Pools" }));
-  expect(screen.getByText("Pools are coming soon")).toBeOnTheScreen();
+  expect(screen.getByText("POOL B")).toBeOnTheScreen();
 });
 
 it("counts a single team", async () => {
@@ -180,6 +176,10 @@ it("counts a single team", async () => {
 
   expect(screen.getByRole("header", { name: "4v4 Women's B" })).toBeOnTheScreen();
   expect(screen.getByText("1 team registered")).toBeOnTheScreen();
+  expect(screen.getByText("Pools need at least 2 registered teams.")).toBeOnTheScreen();
+
+  await userEvent.press(screen.getByRole("tab", { name: "Playoffs" }));
+  expect(screen.getByText("Playoffs need at least 2 registered teams.")).toBeOnTheScreen();
 });
 
 it("says when the division isn't in the tournament", async () => {

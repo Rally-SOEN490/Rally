@@ -198,20 +198,183 @@ export const tournamentCopy = {
     divisionNotFound: "This division couldn't be found in this tournament.",
     teamsRegistered: (count: number) => `${count} ${count === 1 ? "team" : "teams"} registered`,
     tabs: { pools: "Pools", playoffs: "Playoffs", schedule: "Schedule" },
-    // What each tab will hold, until it is built.
+    // A division's chip once that part is done, read out by screen readers.
+    tabDone: (tab: string) => `${tab}, done`,
+    // What the Schedule tab will hold, until it is built.
     soon: {
-      pools: {
-        title: "Pools are coming soon",
-        message: "Create this division's pools, then assign its teams and seeds.",
-      },
-      playoffs: {
-        title: "Playoffs are coming soon",
-        message: "Pick how many teams qualify and build the bracket from the pool standings.",
-      },
       schedule: {
         title: "The schedule is coming soon",
         message: "Plan when and on which court each match is played.",
       },
+    },
+    // Loading a division's pools and playoffs.
+    loading: "Loading the game set up…",
+    retry: "Try again",
+    // Leaving the division with unsaved pools or playoffs (S2).
+    unsavedMessage: "Your changes to this division's pools or playoffs haven't been saved.",
+
+    // The match format of a pool or playoff round (RALLY-79, RALLY-81).
+    matchFormat: {
+      title: "MATCH FORMAT",
+      setsPerMatch: "Sets per match",
+      pointsToWin: "Points to win",
+      pointCap: "Point cap",
+      cap: "Cap",
+      estimatedTime: "Estimated time per set",
+      minutes: (count: number) => `${count} min`,
+      // The chip beside the estimate: "Auto · 25 pts".
+      auto: (points: number) => `Auto · ${points} pts`,
+      timeouts: "Timeouts / team",
+      timeoutLength: "Timeout length",
+      seconds: (count: number) => `${count} s`,
+      changeover: "Changeover between sets",
+      // Stepper buttons, read out by screen readers: "Decrease points to win".
+      decrease: (field: string) => `Decrease ${field.toLocaleLowerCase()}`,
+      increase: (field: string) => `Increase ${field.toLocaleLowerCase()}`,
+    },
+
+    // The Pools tab (RALLY-79).
+    pools: {
+      // A pool's eyebrow: "POOL A".
+      label: (name: string) => name.toLocaleUpperCase(),
+      poolName: "Pool name",
+      teams: "Teams",
+      poolFormat: "Pool format",
+      formats: { NORMAL: "Normal", CROSS_POOL: "Cross-pool" },
+      deletePool: (name: string) => `Delete ${name}`,
+      // A collapsed pool: "Normal · 6 teams · 2 sets to 25, cap 27".
+      summary: (format: string, teams: number, sets: number, points: number, cap: number | null) =>
+        `${format} · ${teams} ${teams === 1 ? "team" : "teams"} · ${sets} ${sets === 1 ? "set" : "sets"} to ${points}, ${cap === null ? "no cap" : `cap ${cap}`}`,
+      addPool: "Add pool",
+      save: "Save",
+      assignTeams: "Assign teams",
+      saved: "Pools saved",
+      // Under Add pool: whether the pools' sizes fit the teams.
+      allPlaced: (teams: number) => `All ${teams} teams have a spot in a pool`,
+      removeSpots: (spots: number, teams: number, extra: number) =>
+        `Pools have ${spots} spots for ${teams} teams. Remove ${extra}.`,
+      addSpots: (spots: number, teams: number, missing: number) =>
+        `Pools have ${spots} spots for ${teams} teams. Add ${missing} more.`,
+      needTeams: "Pools need at least 2 registered teams.",
+      crossPoolNeedsTwo: "Cross-pool needs at least 2 pools.",
+      // Under a pool's field, before saving.
+      problems: {
+        nameBlank: "Give this pool a name.",
+        nameTooLong: "A pool name can be up to 30 characters.",
+        nameTaken: "Another pool already has this name.",
+        tooFewTeams: "A pool needs at least 2 teams.",
+        tooManyTeams: "A pool can't have more teams than are registered.",
+      },
+    },
+
+    // Switching every pool's format at once (3b).
+    formatSheet: {
+      title: (format: string) => `Switch all pools to ${format}?`,
+      oneOther: (pool: string, format: string) =>
+        `Every pool in a division uses the same format. ${pool} will also switch to ${format}.`,
+      others: (count: number, format: string) =>
+        `Every pool in a division uses the same format. The other ${count} pools will also switch to ${format}.`,
+      confirm: "Switch all pools",
+      keep: (format: string) => `Keep ${format}`,
+    },
+
+    // Saving pools that change sizes or the number of pools (A14).
+    clearAssignment: {
+      title: "Change the pools?",
+      message: "This clears the team assignments, so you'll assign teams again.",
+      confirm: "Save and clear",
+      cancel: "Cancel",
+    },
+
+    // Assign teams (RALLY-79).
+    assign: {
+      title: "Assign teams",
+      // "4v4 Co-ed C / C+ · 12 teams"
+      subtitle: (division: string, teams: number) =>
+        `${division} · ${teams} ${teams === 1 ? "team" : "teams"}`,
+      // A pool's header: "Normal · 6 teams"
+      poolDetail: (format: string, teams: number) =>
+        `${format} · ${teams} ${teams === 1 ? "team" : "teams"}`,
+      seed: "SEED",
+      team: "TEAM",
+      save: "Save",
+      saved: "Teams saved",
+      newDraft: "Teams changed since the last save, so this is a new draft.",
+      dropHere: "Drop here",
+      // Read out by screen readers: "Spike Lee, seed 3 in Pool A".
+      row: (team: string, seed: number, pool: string) => `${team}, seed ${seed} in ${pool}`,
+      dragHint: "Drag the handle to move this team.",
+      moveUp: "Move up",
+      moveDown: "Move down",
+      swapInto: (pool: string) => `Swap into ${pool}`,
+      // Announced after a move: "Spike Lee is now seed 2 in Pool B".
+      moved: (team: string, seed: number, pool: string) => `${team} is now seed ${seed} in ${pool}`,
+      notReady: "Save pools whose sizes add up to the registered teams before assigning teams.",
+      backToPools: "Back to Pools",
+    },
+
+    // Leaving Assign teams without saving (B8).
+    leaveSheet: {
+      title: "Leave without saving?",
+      message:
+        "Your changes to pools and seeds haven't been saved. If you go back to Pools now, they'll be lost.",
+      leave: "Leave without saving",
+      keep: "Keep editing",
+    },
+
+    // The Playoffs tab (RALLY-81).
+    playoffs: {
+      // "12 teams in 2 pools"
+      subtitle: (teams: number, pools: number) =>
+        `${teams} ${teams === 1 ? "team" : "teams"} in ${pools} ${pools === 1 ? "pool" : "pools"}`,
+      name: "Playoff name",
+      teamsToPlayoffs: "Teams to playoffs",
+      thirdPlace: "Third place game",
+      thirdPlaceDetail: "Semifinal losers play for bronze",
+      bracket: "BRACKET",
+      columns: {
+        ROUND_OF_16: "ROUND OF 16",
+        QUARTERFINAL: "QUARTERS",
+        SEMIFINAL: "SEMIS",
+        FINAL: "FINALS",
+      },
+      final: "FINAL",
+      thirdPlaceLabel: "3RD PLACE",
+      // A seed the pools can't fill yet.
+      unknownSeed: "—",
+      // Read out by screen readers: "Quarterfinals match 1: A1 against B4".
+      matchLabel: (round: string, match: number, top: string, bottom: string) =>
+        `${round} match ${match}: ${top} against ${bottom}`,
+      formatByRound: "MATCH FORMAT BY ROUND",
+      // "Quarterfinals · 4 games"
+      roundRow: (round: string, games: number) =>
+        `${round} · ${games} ${games === 1 ? "game" : "games"}`,
+      editFormat: "Edit format",
+      editFormatLabel: (round: string) => `Edit the ${round} format`,
+      save: "Save",
+      saved: "Playoffs saved",
+      needTeams: "Playoffs need at least 2 registered teams.",
+      problems: {
+        nameBlank: "Give the playoff a name.",
+        nameTooLong: "A playoff name can be up to 40 characters.",
+      },
+    },
+
+    rounds: {
+      ROUND_OF_16: "Round of 16",
+      QUARTERFINAL: "Quarterfinals",
+      SEMIFINAL: "Semifinals",
+      FINAL: "Finals",
+    },
+
+    // Edit one playoff round's format (RALLY-81).
+    roundFormat: {
+      // "Gold bracket · 4 games"
+      subtitle: (playoff: string, games: number) =>
+        `${playoff} · ${games} ${games === 1 ? "game" : "games"}`,
+      save: "Save",
+      saved: "Format saved",
+      notFound: "This playoff round couldn't be found.",
     },
   },
 
