@@ -9,7 +9,7 @@ import { SegmentedToggle } from "@/components/searchToggle";
 import { tournamentPaths } from "@/lib/organizer-tournaments";
 import { getOrganizerPage, type OrganizerPage } from "@/lib/tournaments";
 import { tournamentCopy } from "@/translations/tournaments.en";
-import { BackButton, goBack, PageStatus, useLoadPage } from "../page/loadPage";
+import { BackButton, PageStatus, useLoadPage } from "../page/loadPage";
 import { pageStyles } from "../page/pageStyles";
 import { GREEN } from "../styles";
 import { gameSetupStyles as styles } from "./styles";
@@ -45,8 +45,8 @@ function ComingSoonTab({ tab }: { tab: GameSetupTab }) {
 // Back to where it was opened from. Opened directly, as from a link on the
 // web, it goes to the list of divisions, or to the tournament's page when
 // there is no list to show.
-const backFrom = ({ id, divisions }: Pick<OrganizerPage, "id" | "divisions">) =>
-  goBack(divisions.length > 1 ? tournamentPaths.gameSetup(id) : tournamentPaths.page(id));
+const backFallback = ({ id, divisions }: Pick<OrganizerPage, "id" | "divisions">) =>
+  divisions.length > 1 ? tournamentPaths.gameSetup(id) : tournamentPaths.page(id);
 
 // One division's Game set up (RALLY-281): its pools, playoffs and schedule,
 // one tab each. It opens on Pools.
@@ -54,26 +54,24 @@ export function GameSetupScreen({ id, divisionId }: { id: string; divisionId: st
   const { loaded, retry } = useLoadPage(id, getOrganizerPage);
   const [tab, setTab] = useState<GameSetupTab>("pools");
   if (loaded.kind !== "ready")
-    return (
-      <PageStatus loaded={loaded} retry={retry} onBack={() => goBack(tournamentPaths.page(id))} />
-    );
+    return <PageStatus loaded={loaded} retry={retry} fallback={tournamentPaths.page(id)} />;
 
   const page = loaded.page;
-  const back = () => backFrom(page);
+  const fallback = backFallback(page);
   const division = page.divisions.find((candidate) => candidate.id === divisionId);
   if (!division)
     return (
       <PageStatus
         loaded={{ kind: "failed", message: copy.divisionNotFound, canRetry: false }}
         retry={retry}
-        onBack={back}
+        fallback={fallback}
       />
     );
   return (
     <SafeAreaView style={pageStyles.screen}>
       <ScrollView contentContainerStyle={pageStyles.content}>
         <View style={styles.header}>
-          <BackButton onPress={back} />
+          <BackButton fallback={fallback} />
           <View style={styles.headerText}>
             <Text style={styles.headerTitle} accessibilityRole="header">
               {copy.title}

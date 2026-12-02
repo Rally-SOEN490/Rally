@@ -13,7 +13,8 @@ Tools named in Rally's acknowledgments so far. Add any other tool you used.
 | Claude Code    | RALLY-161, RALLY-140, RALLY-135: roles, organizer applications, email outbox, tests and docs. Other contributors add their own use |
 | OpenAI Codex   | RALLY-149 (#171): lint/format configuration, PR quality checks, formatting baseline, documentation, and local verification         |
 | GitHub Copilot | Automated pull request review comments; RALLY-112 (#134): tournament search, cards, filters, and tests                             |
-| OpenAI         | RALLY-115 player cards, directory states, tests, and visual validation                                                             |
+| OpenAI             | RALLY-115 player cards, directory states, tests, and visual validation                                                             |
+| Google Antigravity | RALLY-281 (#412): deduplicating the shared loading/error status and back-button components for SonarCloud                          |
 
 ## Tooling contributions
 
@@ -137,7 +138,7 @@ Claude Code (Claude Opus 5.5) found the story's mock-ups on Figma's Mock-Up page
 
 Verification: the [Game set up tests](apps/app/tests/components/gameSetup.test.tsx) cover the division list, the one-division redirect, no divisions, someone who isn't the organizer, loading errors, the tabs and going back. The [page tests](apps/app/tests/components/tournamentPage.test.tsx) cover who sees the button and where it opens; the [routing tests](apps/app/tests/app/routing.test.tsx) cover the new addresses.
 
-Problems and corrections: the shared tab toggle set `accessibilityState.selected`, which react-native-web drops, so no tab was marked selected on the web. It now sets `aria-selected`, which also fixes Search. The button's icon made its accessible name differ from its label until it got one. Hoang's prototype artifact wasn't shared with this account, so only the Figma mock-ups were used. The Pools, Playoffs and Schedule tabs only say they're coming soon; their screens are #101, #103 and the schedule stories. After review, OpenAI Codex clarified the missing-division message and added a test for opening Game set up from a draft with divisions.
+Problems and corrections: the shared tab toggle set `accessibilityState.selected`, which react-native-web drops, so no tab was marked selected on the web. It now sets `aria-selected`, which also fixes Search. The button's icon made its accessible name differ from its label until it got one. Hoang's prototype artifact wasn't shared with this account, so only the Figma mock-ups were used. The Pools, Playoffs and Schedule tabs only say they're coming soon; their screens are #101, #103 and the schedule stories. After review, OpenAI Codex clarified the missing-division message and added a test for opening Game set up from a draft with divisions. SonarCloud then flagged 25 duplicated lines between the page and team loading screens; Google Antigravity unified `BackButton` and `PageStatus` in `loadPage.tsx` so `teams/loading.tsx` reuses them.
 
 ## Additional assisted work
 

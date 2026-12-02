@@ -8,7 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { tournamentPaths } from "@/lib/organizer-tournaments";
 import { getOrganizerPage, type BrowseDivision } from "@/lib/tournaments";
 import { tournamentCopy } from "@/translations/tournaments.en";
-import { BackButton, goBack, PageStatus, useLoadPage } from "../page/loadPage";
+import { BackButton, PageStatus, useLoadPage } from "../page/loadPage";
 import { pageStyles } from "../page/pageStyles";
 import { GREEN, MUTED } from "../styles";
 import { GAME_SETUP_TABS } from "./gameSetupScreen";
@@ -55,8 +55,9 @@ function DivisionRow({
 // one division skips the list and opens that division straight away.
 export function DivisionPickerScreen({ id }: { id: string }) {
   const { loaded, retry } = useLoadPage(id, getOrganizerPage);
-  const back = () => goBack(tournamentPaths.page(id));
-  if (loaded.kind !== "ready") return <PageStatus loaded={loaded} retry={retry} onBack={back} />;
+  const backFallback = tournamentPaths.page(id);
+  if (loaded.kind !== "ready")
+    return <PageStatus loaded={loaded} retry={retry} fallback={backFallback} />;
 
   const { name, divisions } = loaded.page;
   if (divisions.length === 1)
@@ -64,7 +65,7 @@ export function DivisionPickerScreen({ id }: { id: string }) {
   return (
     <SafeAreaView style={pageStyles.screen}>
       <ScrollView contentContainerStyle={pageStyles.content}>
-        <BackButton onPress={back} />
+        <BackButton fallback={backFallback} />
         <Text style={pageStyles.title} accessibilityRole="header">
           {copy.title}
         </Text>

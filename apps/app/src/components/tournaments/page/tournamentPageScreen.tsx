@@ -12,7 +12,7 @@ import { tournamentCopy } from "@/translations/tournaments.en";
 import { BottomBar } from "./bottomBar";
 import { DivisionsSection, GameSetupButton, RegisteredTeams } from "./divisionsSection";
 import { InfoCard } from "./infoCard";
-import { BackButton, goBack, PageStatus, useLoadPage } from "./loadPage";
+import { BackButton, PageStatus, useLoadPage } from "./loadPage";
 import { MyRequestsCard } from "./myRequestsCard";
 import { bottomBar, withMyTeam } from "./pageModel";
 import { pageStyles } from "./pageStyles";
@@ -22,14 +22,14 @@ import { SignUpSheet } from "./signUpSheet";
 const copy = tournamentCopy.page;
 
 // Search when the page was opened directly, as from a link on the web.
-const back = () => goBack("/search" as Href);
+const backFallback = "/search" as Href;
 
 // The scrolling part of the page: details, the viewer's join requests, the
 // description, the divisions and the organizer's actions.
 function PageBody({ page }: { page: TournamentPage }) {
   return (
     <ScrollView contentContainerStyle={pageStyles.content}>
-      <BackButton onPress={back} />
+      <BackButton fallback={backFallback} />
       <Text style={pageStyles.title} accessibilityRole="header">
         {page.name}
       </Text>
@@ -142,7 +142,8 @@ export function TournamentPageScreen({
   startCreating?: boolean;
 }) {
   const { loaded, retry, refresh, signedUp } = useTournamentPage(id);
-  if (loaded.kind !== "ready") return <PageStatus loaded={loaded} retry={retry} onBack={back} />;
+  if (loaded.kind !== "ready")
+    return <PageStatus loaded={loaded} retry={retry} fallback={backFallback} />;
   return (
     <SafeAreaView edges={["top"]} style={pageStyles.screen}>
       <PageContent

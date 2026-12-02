@@ -18,22 +18,21 @@ import { pageStyles } from "./pageStyles";
 
 const copy = tournamentCopy.page;
 
-export type Loaded<T> =
-  | { kind: "loading" }
-  | { kind: "failed"; message: string; canRetry: boolean }
-  | { kind: "ready"; page: T };
+export type LoadState =
+  { kind: "loading" } | { kind: "failed"; message: string; canRetry: boolean };
+
+export type Loaded<T> = LoadState | { kind: "ready"; page: T };
 
 // Back to where the screen was opened from, or `fallback` when it was opened
 // directly, as from a link on the web.
-export const goBack = (fallback: Href) =>
-  router.canGoBack() ? router.back() : router.replace(fallback);
+const goBack = (fallback: Href) => (router.canGoBack() ? router.back() : router.replace(fallback));
 
-export function BackButton({ onPress }: { onPress: () => void }) {
+export function BackButton({ fallback, label = copy.back }: { fallback: Href; label?: string }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={copy.back}
-      onPress={onPress}
+      accessibilityLabel={label}
+      onPress={() => goBack(fallback)}
       style={pageStyles.backButton}
     >
       <Ionicons name="chevron-back" size={22} color={GREEN} />
@@ -76,22 +75,26 @@ export function useLoadPage<T>(id: string, load: (user: User, id: string) => Pro
 export function PageStatus({
   loaded,
   retry,
-  onBack,
+  fallback,
+  backLabel = copy.back,
+  statusCopy = copy,
 }: {
-  loaded: Exclude<Loaded<unknown>, { kind: "ready" }>;
+  loaded: LoadState;
   retry: () => void;
-  onBack: () => void;
+  fallback: Href;
+  backLabel?: string;
+  statusCopy?: { loading: string; retry: string };
 }) {
   return (
     <SafeAreaView style={pageStyles.screen}>
       <View style={{ padding: 16 }}>
-        <BackButton onPress={onBack} />
+        <BackButton fallback={fallback} label={backLabel} />
       </View>
       <View style={pageStyles.center} accessibilityLiveRegion="polite">
         {loaded.kind === "loading" ? (
           <>
             <ActivityIndicator color={GREEN} />
-            <Text style={pageStyles.status}>{copy.loading}</Text>
+            <Text style={pageStyles.status}>{statusCopy.loading}</Text>
           </>
         ) : (
           <>
@@ -102,7 +105,7 @@ export function PageStatus({
                 onPress={retry}
                 style={pageStyles.secondaryButton}
               >
-                <Text style={pageStyles.secondaryText}>{copy.retry}</Text>
+                <Text style={pageStyles.secondaryText}>{statusCopy.retry}</Text>
               </Pressable>
             )}
           </>
