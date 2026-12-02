@@ -46,6 +46,7 @@ List every substantive feature, as defined in [rubric §1](docs/course/soen-490/
 | Tournament page                  | RALLY-225 (#301), RALLY-209 (#285), RALLY-68 (#90), PR [#322](https://github.com/Rally-SOEN490/Rally/pull/322)             | 50% or more AI-generated |
 | Team sign-up                     | RALLY-36 (#58), RALLY-51 (#73), PR [#335](https://github.com/Rally-SOEN490/Rally/pull/335)                                 | 50% or more AI-generated |
 | Game set up                      | RALLY-281 (#412), PR [#418](https://github.com/Rally-SOEN490/Rally/pull/418)                                               | 50% or more AI-generated |
+| Game set up: pools and playoffs  | RALLY-79 (#101), RALLY-81 (#103), pull request not opened yet                                                              | 50% or more AI-generated |
 
 ## Feature descriptions
 
@@ -139,6 +140,16 @@ Claude Code (Claude Opus 5.5) found the story's mock-ups on Figma's Mock-Up page
 Verification: the [Game set up tests](apps/app/tests/components/gameSetup.test.tsx) cover the division list, the one-division redirect, no divisions, someone who isn't the organizer, loading errors, the tabs and going back. The [page tests](apps/app/tests/components/tournamentPage.test.tsx) cover who sees the button and where it opens; the [routing tests](apps/app/tests/app/routing.test.tsx) cover the new addresses.
 
 Problems and corrections: the shared tab toggle set `accessibilityState.selected`, which react-native-web drops, so no tab was marked selected on the web. It now sets `aria-selected`, which also fixes Search. The button's icon made its accessible name differ from its label until it got one. Hoang's prototype artifact wasn't shared with this account, so only the Figma mock-ups were used. The Pools, Playoffs and Schedule tabs only say they're coming soon; their screens are #101, #103 and the schedule stories. After review, OpenAI Codex clarified the missing-division message and added a test for opening Game set up from a draft with divisions. SonarCloud then flagged 25 duplicated lines between the page and team loading screens; Google Antigravity unified `BackButton` and `PageStatus` in `loadPage.tsx` so `teams/loading.tsx` reuses them.
+
+### RALLY-79, RALLY-81: Game set up pools and playoffs
+
+Pull request: not opened yet.
+
+Claude Code (Claude Opus 5.5) wrote the whole implementation from Hoang Vu's requirements document (Dec 2) and his clickable prototype: the shared rules in `apps/shared/game-setup.ts` (match formats, pool and playoff validation, the snake distribution, seeding and the bracket preview), the migration and Prisma models, the `game-setup` API module and its interfaces with the tournaments and teams modules, the division progress on the organizer's page, the Pools and Playoffs tabs, Assign teams with drag and drop (react-native-gesture-handler and Reanimated) and its accessibility actions, Edit round format, the tests and the architecture notes. Hoang wrote the requirements, made their DECISION choices and answered the questions asked before coding: one pull request for both stories, errors kept as one `{ message }` rather than per field.
+
+Verification: the [shared rule tests](apps/api/test/game-setup-rules.test.ts) and [API tests](apps/api/test/game-setup.test.ts) (94 tests) run against PostgreSQL and cover the defaults, saving pools in place and swapping two names, duplicate names, cross-pool with one pool, every way an assignment can be wrong, the assignment surviving a rename and cleared by a size change, a team added or deleted afterwards, the playoff and round limits, the division progress, and the owner, another organizer, an admin, a player and no login. The [Pools and Assign teams tests](apps/app/tests/components/gameSetupPools.test.tsx), the [Playoffs and Edit format tests](apps/app/tests/components/gameSetupPlayoffs.test.tsx) and the [draft helper tests](apps/app/tests/lib/game-setup.test.ts) (48 tests) cover the PDF's app cases. Both apps' full test suites, the API typecheck, lint and the web export passed locally.
+
+Problems and corrections: Prisma's engine download was blocked in Claude's environment, so the migration was written by hand and applied with `psql`; `prisma migrate dev` should be run once locally to confirm the schema and migration match. `prisma format` rewrote the whole schema again, so the change was redone by hand. The API's CORS settings and the app's request helper didn't allow PUT, so both were changed. React Compiler lint rejected the first drag code (refs read during render, a shared value changed with `.value`); it now keeps the drag's state in a small class and uses `.set()`. Drag and drop was not tried on a phone or in a browser here: only through the accessibility actions in tests.
 
 ## Additional assisted work
 
