@@ -1,7 +1,13 @@
 // Copyright (c) 2026 Rally. All rights reserved.
 // AI contribution: 50% or more AI-generated
 
-import { getInterestTags, getSharedInterestKeys } from "@/lib/player-preferences";
+import { interestCategories } from "@/lib/interests";
+import {
+  getInterestTags,
+  getSharedInterestKeys,
+  interestLabel,
+  interestTags,
+} from "@/lib/player-preferences";
 import type { InterestKey, PositionKey, SavedInterests } from "@/lib/player-preferences";
 
 export type PlayerFilters = {
@@ -38,6 +44,24 @@ function matchesPlayer(player: SearchablePlayer, query: string, filters: PlayerF
       filters.positions.some((value) => player.interests?.positions.includes(value))) &&
     (filters.interests.length === 0 ||
       filters.interests.some((value) => getInterestTags(player.interests).has(value)))
+  );
+}
+
+// The labels of the player's interests that the applied filters match, so the
+// card can highlight them: a chosen position, a format with a chosen surface or
+// team size, and Co-ed for Mixed.
+export function matchingInterestLabels(
+  interests: SavedInterests | undefined,
+  filters: PlayerFilters,
+): string[] {
+  return interestCategories.flatMap((category) =>
+    (interests?.[category] ?? [])
+      .filter((key) =>
+        category === "positions"
+          ? filters.positions.includes(key as PositionKey)
+          : interestTags(category, key).some((tag) => filters.interests.includes(tag)),
+      )
+      .map((key) => interestLabel(category, key)),
   );
 }
 

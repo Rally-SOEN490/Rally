@@ -1,7 +1,12 @@
 // Copyright (c) 2026 Rally. All rights reserved.
 // AI contribution: 50% or more AI-generated
 
-import { emptyPlayerFilters, filterPlayers, playerFilterCount } from "@/lib/player-filters";
+import {
+  emptyPlayerFilters,
+  filterPlayers,
+  matchingInterestLabels,
+  playerFilterCount,
+} from "@/lib/player-filters";
 import type { SearchablePlayer } from "@/lib/player-filters";
 import { PLAYER_POSITIONS } from "@/lib/player-preferences";
 
@@ -138,4 +143,45 @@ it("ranks shared managed club and other interests without confusing categories",
   expect(
     filterPlayers([alex, zoe], "", emptyPlayerFilters(), "recommended", zoe.interests),
   ).toEqual([zoe, alex]);
+});
+
+describe("matchingInterestLabels", () => {
+  const interests = {
+    formats: ["beach-2s", "indoor-6s"],
+    positions: ["outside", "setter"],
+    clubs: ["ckvc"],
+    other: ["co-ed", "tournaments"],
+  };
+  const filters = (changes: Partial<ReturnType<typeof emptyPlayerFilters>>) => ({
+    ...emptyPlayerFilters(),
+    ...changes,
+  });
+
+  it("matches nothing without filters", () => {
+    expect(matchingInterestLabels(interests, emptyPlayerFilters())).toEqual([]);
+  });
+
+  it("matches every format with a chosen surface or team size, not only the first", () => {
+    expect(matchingInterestLabels(interests, filters({ interests: ["indoors"] }))).toEqual([
+      "Indoor 6s",
+    ]);
+    expect(matchingInterestLabels(interests, filters({ interests: ["beach", "6s"] }))).toEqual([
+      "Beach 2s",
+      "Indoor 6s",
+    ]);
+  });
+
+  it("matches a chosen position", () => {
+    expect(matchingInterestLabels(interests, filters({ positions: ["setter"] }))).toEqual([
+      "Setter",
+    ]);
+  });
+
+  it("matches Co-ed for Mixed, and never clubs", () => {
+    expect(matchingInterestLabels(interests, filters({ interests: ["mixed"] }))).toEqual(["Co-ed"]);
+  });
+
+  it("matches nothing for a player without interests", () => {
+    expect(matchingInterestLabels(undefined, filters({ positions: ["setter"] }))).toEqual([]);
+  });
 });

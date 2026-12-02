@@ -91,11 +91,8 @@ export const playerCardStyles = StyleSheet.create({
     borderColor: "#d5d5d5",
     paddingHorizontal: 5,
   },
-  format: { width: 89 },
-  position: { width: 65, borderColor: "#cacaca" },
-  category: { width: 61 },
-  selectedChip: { borderWidth: 0 },
-  selectedBackground: { position: "absolute", width: 89, height: 20 },
+  position: { borderColor: "#cacaca" },
+  selectedChip: { borderColor: "transparent", backgroundColor: "rgba(179, 202, 176, 0.86)" },
   chipText: {
     fontSize: 10,
     lineHeight: 14,

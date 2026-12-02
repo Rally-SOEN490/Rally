@@ -2,14 +2,17 @@
 // AI contribution: 50% or more AI-generated
 
 import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { tournamentPaths } from "@/lib/organizer-tournaments";
+import { playerProfilePath } from "@/lib/player-profile";
 import { useSession } from "@/lib/session";
 import { getTeamPage, type TeamPage } from "@/lib/tournaments";
+import { playerProfileCopy as profileCopy } from "@/translations/player-profile.en";
 import { tournamentCopy } from "@/translations/tournaments.en";
-import { GREEN } from "../styles";
+import { GREEN, MUTED } from "../styles";
 import { pageStyles } from "../page/pageStyles";
 import { AskToJoinSheet } from "./askToJoinSheet";
 import { Avatar } from "./avatar";
@@ -36,7 +39,17 @@ function Roster({ team, myId }: { team: TeamPage; myId: string | undefined }) {
       {team.players.map((player, index) => {
         const isMe = player.id === myId;
         return (
-          <View key={player.id} style={[teamStyles.personRow, index > 0 && teamStyles.divided]}>
+          <Pressable
+            key={player.id}
+            accessibilityRole="link"
+            accessibilityHint={profileCopy.openProfile(player.displayName)}
+            onPress={() => router.push(playerProfilePath(player.id, myId))}
+            style={({ pressed }) => [
+              teamStyles.personRow,
+              index > 0 && teamStyles.divided,
+              pressed && pageStyles.pressed,
+            ]}
+          >
             <Avatar name={player.displayName} isMe={isMe} />
             <Text style={[teamStyles.personName, { flex: 1 }]}>
               {isMe ? copy.you(player.displayName) : player.displayName}
@@ -46,7 +59,8 @@ function Roster({ team, myId }: { team: TeamPage; myId: string | undefined }) {
                 <Text style={teamStyles.tagText}>{copy.captain}</Text>
               </View>
             )}
-          </View>
+            <Ionicons name="chevron-forward" size={16} color={MUTED} />
+          </Pressable>
         );
       })}
     </View>
