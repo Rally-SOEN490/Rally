@@ -62,6 +62,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="awards" />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="players/[id]" />
         {/* A tournament's page, its registered teams, a team's page, and joining a team. */}
         <Stack.Screen name="tournaments/[id]/index" />
         <Stack.Screen name="tournaments/[id]/teams/index" />
