@@ -106,6 +106,44 @@ it("includes positions in interest overflow without dropping data", async () => 
   expect(screen.getByText("Indoors 6s")).toBeOnTheScreen();
 });
 
+// Léa's seven interests, as the directory passes them.
+const lea: PlayerCardData = {
+  ...player,
+  formats: ["Beach 2s", "Indoor 6s"],
+  positions: ["Outside", "Setter"],
+  clubs: ["CKVC"],
+  other: ["Co-ed", "Tournaments"],
+};
+
+it("shows clubs and other interests too, counting them in +N more", async () => {
+  await render(<PlayerCard player={lea} />);
+
+  for (const shown of ["Beach 2s", "Outside", "Setter", "Indoor 6s"])
+    expect(screen.getByText(shown)).toBeOnTheScreen();
+  expect(screen.getByText("+3 more")).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole("button", { name: "Show all interests" }));
+  for (const extra of ["Co-ed", "Tournaments", "CKVC"])
+    expect(screen.getByText(extra)).toBeOnTheScreen();
+});
+
+it("highlights every chip the filters match and moves them to the front", async () => {
+  await render(<PlayerCard player={lea} highlighted={["Indoor 6s", "Setter", "Co-ed"]} />);
+
+  expect(screen.getByLabelText("Indoor 6s, matches your filters")).toBeOnTheScreen();
+  expect(screen.getByLabelText("Setter, matches your filters")).toBeOnTheScreen();
+  // Co-ed was hidden behind +N more; matching brings it into the first four.
+  expect(screen.getByLabelText("Co-ed, matches your filters")).toBeOnTheScreen();
+  expect(screen.getByLabelText("Beach 2s")).toBeOnTheScreen();
+  expect(screen.queryByText("Outside")).not.toBeOnTheScreen();
+  expect(screen.getByText("+3 more")).toBeOnTheScreen();
+});
+
+it("highlights nothing without filters", async () => {
+  await render(<PlayerCard player={lea} />);
+
+  expect(screen.queryByLabelText(/matches your filters/)).not.toBeOnTheScreen();
+});
+
 it("treats invalid and missing metric values as unknown", async () => {
   await render(
     <PlayerCard player={{ ...player, stats: { matches: -1, wins: 1.5, topFour: NaN } }} />,
