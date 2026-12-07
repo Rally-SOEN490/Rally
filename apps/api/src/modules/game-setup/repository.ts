@@ -39,14 +39,14 @@ const findPoolFormat = async (divisionId: string, transaction: Transaction) =>
     })
   )?.poolFormat ?? "NORMAL";
 
-const findPlayoffDivisions = async (db: Database, divisionIds: string[]) =>
-  new Set(
+const findPlayoffTeamCounts = async (db: Database, divisionIds: string[]) =>
+  new Map(
     (
       await db.playoff.findMany({
         where: { divisionId: { in: divisionIds } },
-        select: { divisionId: true },
+        select: { divisionId: true, teamCount: true },
       })
-    ).map(({ divisionId }) => divisionId),
+    ).map(({ divisionId, teamCount }) => [divisionId, teamCount]),
   );
 
 // Replaces the division's pools with `pools`, in order. Pools with an id are
@@ -122,8 +122,8 @@ export const createGameSetupRepository = (db: Database) => ({
       select: { name: true, teamCount: true, thirdPlaceGame: true },
     }),
 
-  // Which of these divisions have a saved playoff.
-  findPlayoffDivisions: (divisionIds: string[]) => findPlayoffDivisions(db, divisionIds),
+  // The teams-to-playoffs of each of these divisions that has a saved playoff.
+  findPlayoffTeamCounts: (divisionIds: string[]) => findPlayoffTeamCounts(db, divisionIds),
 
   findRoundFormats: (divisionId: string) =>
     db.playoffRoundFormat.findMany({

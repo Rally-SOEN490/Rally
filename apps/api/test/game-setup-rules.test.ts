@@ -203,7 +203,9 @@ describe("match format", () => {
     expect(changeMatchFormat({ ...format, pointCap: 40 }, "pointsToWin", 30).pointCap).toBe(40);
     expect(changeMatchFormat({ ...format, pointCap: null }, "pointsToWin", 30).pointCap).toBeNull();
   });
+});
 
+describe("match format helpers", () => {
   test("the Cap switch", () => {
     expect(toggleCap({ ...DEFAULT_POOL_FORMAT, pointsToWin: 21 }, true).pointCap).toBe(23);
     expect(toggleCap(DEFAULT_POOL_FORMAT, false).pointCap).toBeNull();
@@ -258,7 +260,9 @@ describe("pools", () => {
     ]);
     expect(validatePools("NORMAL", [], 12).pools).toEqual(["noPools"]);
   });
+});
 
+describe("pool sizes", () => {
   test("spots compared with teams", () => {
     expect(poolSpots([{ teamCount: 6 }, { teamCount: 6 }], 12)).toBe(0);
     expect(poolSpots([{ teamCount: 7 }, { teamCount: 7 }], 12)).toBe(2);

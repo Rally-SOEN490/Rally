@@ -33,8 +33,8 @@ jest.mock("expo-router", () => {
 const mockDispatch = jest.fn();
 jest.mock("expo-router/react-navigation", () => ({ usePreventRemove: jest.fn() }));
 // Reanimated and its worklets run on a native thread; these stand in for them.
-jest.mock("react-native-worklets", () => require("react-native-worklets/src/mock"));
-jest.mock("react-native-reanimated", () => require("react-native-reanimated/mock"));
+jest.mock("react-native-worklets", () => jest.requireActual("react-native-worklets/src/mock"));
+jest.mock("react-native-reanimated", () => jest.requireActual("react-native-reanimated/mock"));
 jest.mock("@/lib/session", () => ({ useSession: jest.fn() }));
 jest.mock("@/lib/tournaments", () => ({
   ...jest.requireActual("@/lib/tournaments"),
@@ -105,7 +105,9 @@ describe("Pools tab", () => {
     expect(screen.getByText("Pools have 10 spots for 12 teams. Add 2 more.")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Assign teams" })).toBeDisabled();
   });
+});
 
+describe("Pools tab match format", () => {
   it("steppers stop at their limits and move the cap with the points", async () => {
     await showPools();
 
@@ -162,7 +164,9 @@ describe("Pools tab", () => {
     });
     expect(await screen.findByText("Pools saved")).toBeOnTheScreen();
   });
+});
 
+describe("Pools tab saving", () => {
   it("blocks a blank or duplicate name", async () => {
     await showPools(twoPools(false));
     await userEvent.press(screen.getByText("POOL B"));
@@ -215,7 +219,9 @@ describe("Pools tab", () => {
     expect(screen.queryByText("Change the pools?")).not.toBeOnTheScreen();
     expect(savePools).toHaveBeenCalled();
   });
+});
 
+describe("Pools tab to Assign teams", () => {
   it("Assign teams saves unsaved pools first, then opens", async () => {
     jest.mocked(savePools).mockResolvedValue(twoPools(false));
     await showPools();
@@ -310,7 +316,9 @@ describe("Assign teams", () => {
     expect(screen.getByLabelText("Sunbirds, seed 2 in Pool B")).toBeOnTheScreen();
     expect(screen.getByLabelText("Set to Kill, seed 2 in Pool A")).toBeOnTheScreen();
   });
+});
 
+describe("Assign teams moves", () => {
   it("offers only the moves that make sense", async () => {
     await showAssign();
 
@@ -334,7 +342,9 @@ describe("Assign teams", () => {
     expect(await screen.findByText("Teams saved")).toBeOnTheScreen();
     expect(jest.mocked(usePreventRemove).mock.lastCall![0]).toBe(false);
   });
+});
 
+describe("Assign teams saving", () => {
   it("asks before leaving only when something moved", async () => {
     await showAssign();
     expect(jest.mocked(usePreventRemove).mock.lastCall![0]).toBe(false);

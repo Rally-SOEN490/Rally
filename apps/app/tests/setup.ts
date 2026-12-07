@@ -12,4 +12,4 @@ void [Modal, ScrollView];
 globalThis.alert = jest.fn();
 
 // Stands in for react-native-gesture-handler's native side (Assign teams drags rows).
-require("react-native-gesture-handler/jestSetup");
+jest.requireActual("react-native-gesture-handler/jestSetup");
