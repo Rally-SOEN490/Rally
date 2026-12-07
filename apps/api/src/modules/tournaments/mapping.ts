@@ -41,6 +41,14 @@ export type Teams = {
   pendingTeamIdsOf: (tournamentId: string, userId: string) => Promise<string[]>;
 };
 
+// What this module needs from the game-setup module, passed in by app.ts: how
+// far each division's Game set up is, for its organizer (RALLY-79, RALLY-81).
+export type GameSetup = {
+  progressByDivision: (
+    divisionIds: string[],
+  ) => Promise<Map<string, { pools: boolean; playoffs: boolean }>>;
+};
+
 type MyJoinRequest = {
   id: string;
   status: "PENDING" | "ACCEPTED" | "DECLINED" | "CANCELLED";
@@ -87,6 +95,7 @@ export type Deps = {
   tournaments: TournamentRepository;
   accounts: Accounts;
   teams: Teams;
+  gameSetup: GameSetup;
   now: () => Date;
 };
 
@@ -226,11 +235,16 @@ export { httpError, lockOwnDraft, findAccountId, toFields, checkDates, toRespons
 // courts, publishing date), like their other routes; anyone else gets what
 // Search sends, plus the description. Everyone also gets the team they are on
 // in it, or null.
+type SetupProgress = Map<string, { pools: boolean; playoffs: boolean }>;
+const noProgress = { pools: false, playoffs: false };
+
+// `progress` is each division's Game set up, sent only to the organizer.
 const toPageResponse = (
   tournament: Published,
   viewer: { isOrganizer: boolean; myTeam: MyTeam | null; myJoinRequests: MyJoinRequest[] },
   counts: TeamCounts,
   now: Date,
+  progress: SetupProgress = new Map(),
 ) => {
   const { isOrganizer, myTeam, myJoinRequests } = viewer;
   const published = toPublishedResponse(tournament, counts);
@@ -252,7 +266,11 @@ const toPageResponse = (
     ? {
         ...toResponse(tournament, counts),
         organizerName: published.organizerName,
-        divisions: published.divisions,
+        // How far each division's Game set up is (its pools and playoffs).
+        divisions: published.divisions.map((division) => ({
+          ...division,
+          setup: progress.get(division.id) ?? noProgress,
+        })),
         ...shared,
       }
     : { ...published, ...shared };

@@ -5,7 +5,7 @@ import type { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { requireUser, type VerifyIdToken } from "../../auth.ts";
 import { requirePermission, type FindAccountRole } from "../../authorization.ts";
 import type { Database } from "../../db.ts";
-import type { Accounts, DivisionInput, Teams, TournamentInput } from "./mapping.ts";
+import type { Accounts, DivisionInput, GameSetup, Teams, TournamentInput } from "./mapping.ts";
 import { createTournamentRepository } from "./repository.ts";
 import {
   createDivisionBody,
@@ -91,12 +91,14 @@ export const tournamentRoutes: FastifyPluginAsync<{
   verifyIdToken: VerifyIdToken;
   accounts: Accounts;
   teams: Teams;
+  gameSetup: GameSetup;
   findRole: FindAccountRole;
-}> = async (app, { db, verifyIdToken, accounts, teams, findRole }) => {
+}> = async (app, { db, verifyIdToken, accounts, teams, gameSetup, findRole }) => {
   const tournaments = createTournamentService({
     tournaments: createTournamentRepository(db),
     accounts,
     teams,
+    gameSetup,
   });
 
   // Every route needs a logged-in account.

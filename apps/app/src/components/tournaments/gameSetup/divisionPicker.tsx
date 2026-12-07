@@ -6,13 +6,13 @@ import { Redirect, router } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { tournamentPaths } from "@/lib/organizer-tournaments";
-import { getOrganizerPage, type BrowseDivision } from "@/lib/tournaments";
+import { getOrganizerPage, type OrganizerDivision } from "@/lib/tournaments";
 import { tournamentCopy } from "@/translations/tournaments.en";
 import { BackButton, PageStatus, useLoadPage } from "../page/loadPage";
 import { pageStyles } from "../page/pageStyles";
 import { GREEN, MUTED } from "../styles";
 import { GAME_SETUP_TABS } from "./gameSetupScreen";
-import { gameSetupStyles as styles } from "./styles";
+import { DONE, gameSetupStyles as styles } from "./styles";
 
 const copy = tournamentCopy.gameSetup;
 
@@ -21,7 +21,7 @@ function DivisionRow({
   division,
 }: {
   tournamentId: string;
-  division: BrowseDivision;
+  division: OrganizerDivision;
 }) {
   const teams = tournamentCopy.page.teamCount(division.registeredTeams, division.maxTeams);
   return (
@@ -37,13 +37,21 @@ function DivisionRow({
       <View style={pageStyles.rowText}>
         <Text style={styles.divisionName}>{division.name}</Text>
         <Text style={pageStyles.rowDetail}>{teams}</Text>
-        {/* What each division's Game set up holds. */}
+        {/* What each division's Game set up holds, with a check once done (V1). */}
         <View style={styles.chips}>
-          {GAME_SETUP_TABS.map((tab) => (
-            <View key={tab} style={styles.chip}>
-              <Text style={styles.chipText}>{copy.tabs[tab]}</Text>
-            </View>
-          ))}
+          {GAME_SETUP_TABS.map((tab) => {
+            const done = tab !== "schedule" && !!division.setup?.[tab];
+            return (
+              <View
+                key={tab}
+                style={[styles.chip, done && styles.chipDone]}
+                accessibilityLabel={done ? copy.tabDone(copy.tabs[tab]) : copy.tabs[tab]}
+              >
+                {done && <Ionicons name="checkmark" size={13} color={DONE} />}
+                <Text style={[styles.chipText, done && styles.chipTextDone]}>{copy.tabs[tab]}</Text>
+              </View>
+            );
+          })}
         </View>
       </View>
       <Ionicons name="chevron-forward" size={18} color={MUTED} />
