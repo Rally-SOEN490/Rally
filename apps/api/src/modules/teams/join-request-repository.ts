@@ -69,6 +69,22 @@ const findRequest = (teamId: string, requestId: string, transaction: Transaction
     select: { id: true, status: true, userId: true, user: publicPlayer },
   });
 
+// Makes whoever joined the team earliest its captain, once its captain is gone
+// (they left or deleted their account). Does nothing if nobody is left.
+const promoteNextCaptain = async (teamId: string, transaction: Transaction) => {
+  const next = await transaction.teamMember.findFirst({
+    where: { teamId },
+    orderBy: [{ joinedAt: "asc" }, { userId: "asc" }],
+    select: { userId: true },
+  });
+  if (next)
+    await transaction.teamMember.update({
+      where: { teamId_userId: { teamId, userId: next.userId } },
+      data: { isCaptain: true },
+    });
+  return next?.userId ?? null;
+};
+
 // Takes a player off every team they are on, before their account is deleted.
 // A captain hands the team to whoever joined next; a team left with nobody is
 // deleted, so it no longer takes a spot or a name. Their join requests go with
@@ -80,18 +96,8 @@ const leaveAllTeams = async (userId: string, transaction: Transaction) => {
   });
   if (memberships.length === 0) return;
   await transaction.teamMember.deleteMany({ where: { userId } });
-  for (const { teamId } of memberships.filter(({ isCaptain }) => isCaptain)) {
-    const next = await transaction.teamMember.findFirst({
-      where: { teamId },
-      orderBy: [{ joinedAt: "asc" }, { userId: "asc" }],
-      select: { userId: true },
-    });
-    if (next)
-      await transaction.teamMember.update({
-        where: { teamId_userId: { teamId, userId: next.userId } },
-        data: { isCaptain: true },
-      });
-  }
+  for (const { teamId } of memberships.filter(({ isCaptain }) => isCaptain))
+    await promoteNextCaptain(teamId, transaction);
   await transaction.team.deleteMany({
     where: { id: { in: memberships.map(({ teamId }) => teamId) }, members: { none: {} } },
   });
@@ -155,6 +161,17 @@ export const createJoinRequestRepository = (db: Database) => ({
     pendingTeamIdsOf(db, tournamentId, userId),
 
   leaveAllTeams,
+
+  // Takes one player off a team. Only their membership
+  // goes: their answered join requests stay, as a record.
+  removeMember: (teamId: string, userId: string, transaction: Transaction) =>
+    transaction.teamMember.delete({ where: { teamId_userId: { teamId, userId } } }),
+
+  // How many players are on the team.
+  countMembers: (teamId: string, transaction: Transaction) =>
+    transaction.teamMember.count({ where: { teamId } }),
+
+  promoteNextCaptain,
 });
 
 export type JoinRequestRepository = ReturnType<typeof createJoinRequestRepository>;

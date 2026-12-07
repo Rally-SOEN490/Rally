@@ -72,3 +72,10 @@ export const signUpsAt = (
   if (!opens || !closes || now < opens) return "NOT_OPEN";
   return now < closes ? "OPEN" : "CLOSED";
 };
+
+// Whether a tournament's rosters are locked (RALLY-41, RALLY-43): once it
+// starts, nobody can leave a team or be removed from one, so the players who
+// played stay on it. Publishing needs a start, so only a draft can be missing
+// one, and drafts have no teams.
+export const rostersLockedAt = (dates: Pick<TournamentDates, "startsAt">, now: Date) =>
+  !!dates.startsAt && dates.startsAt.getTime() <= now.getTime();

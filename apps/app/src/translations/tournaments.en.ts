@@ -264,6 +264,25 @@ export const tournamentCopy = {
     closedToRequests: "This team isn't taking join requests",
     signUpsClosed: "Sign-ups for this tournament are closed",
     onAnotherTeam: "You're on another team in this tournament",
+    // Leaving the team.
+    leave: "Leave team",
+    leaveTitle: (team: string) => `Leave ${team}?`,
+    leaveMessage:
+      "You'll no longer be on this team. You can still sign up or ask to join another team while sign-ups are open.",
+    leaveCaptainMessage: (next: string) =>
+      `You'll no longer be on this team, and ${next} will become its captain.`,
+    leaving: "Leaving…",
+    cancel: "Cancel",
+    onlyPlayer:
+      "You're the only player, so you can't leave this team. To drop out, the team has to withdraw from the tournament.",
+    rostersLocked: "The tournament has started, so this roster is locked.",
+    // Removing a player.
+    remove: "Remove",
+    removeLabel: (name: string) => `Remove ${name}`,
+    removeTitle: (name: string) => `Remove ${name}?`,
+    removeMessage: (name: string, team: string) =>
+      `${name} will no longer be on ${team}. They can ask to join again while sign-ups are open.`,
+    removing: "Removing…",
   },
 
   // "Join a team" (RALLY-38): the teams taking requests, by division.
