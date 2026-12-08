@@ -178,7 +178,7 @@ Both lock the tournament like a sign-up, so they can't race a join request being
 | The captain removing themselves        | 409 "You can't remove yourself. Leave the team instead."                                                         |
 | Removing someone who isn't on the team | 404 "This player isn't on the team."                                                                             |
 
-The team page sends `rostersLocked`. In the app, its players see **Leave team** at the bottom of the team page (the only player, and everyone once the roster locks, see why not instead), and the captain sees **Remove** beside each other player. Both ask first with the app's confirmation dialog; leaving goes back to the tournament page. The Figma has no screens for these, so they follow the team page and the dialogs used elsewhere in the app. Telling the player they were removed is the notifications story (RALLY-121 #143).
+The team page sends `rostersLocked`. In the app, its players see **Leave team** at the bottom of the team page (the only player, and everyone once the roster locks, see why not instead), and the captain sees **Remove** beside each other player. Both ask first with the app's confirmation dialog; leaving goes back to the tournament page. Once sign-ups have closed, the dialogs warn that it's for good: the player can't sign up or join another team in that tournament again. The Figma has no screens for these, so they follow the team page and the dialogs used elsewhere in the app. Telling the player they were removed is the notifications story (RALLY-121 #143).
 
 ## App
 
@@ -197,3 +197,4 @@ Following the Nov 2 "Player sign-up" mock-ups (C1, A2):
 - **The organizer deleting their account** still deletes their tournaments, now with every team signed up in them. This needs a decision before Release 1 (see the note in `tournaments.md`).
 - **The captain deleting their account** hands the team to the player who joined it next (RALLY-38). A team left with nobody is still deleted; once teams have results, deleting an empty team would erase match history, so this must change then (see the "Deleted player" note in `users/service.ts`).
 - Name-only teammates (RALLY-62 #84) will need `team_members.user_id` to become optional.
+
