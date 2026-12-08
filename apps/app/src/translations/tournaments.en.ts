@@ -271,6 +271,11 @@ export const tournamentCopy = {
       "You'll no longer be on this team. You can still sign up or ask to join another team while sign-ups are open.",
     leaveCaptainMessage: (next: string) =>
       `You'll no longer be on this team, and ${next} will become its captain.`,
+    // Once sign-ups close, leaving is for good: they can't sign up or join another team.
+    leaveClosedMessage:
+      "Sign-ups for this tournament are closed. If you leave this team, you won't be able to join another team or sign up for this tournament again. Are you sure you want to leave?",
+    leaveClosedCaptainMessage: (next: string) =>
+      `Sign-ups for this tournament are closed. If you leave this team, you won't be able to join another team or sign up for this tournament again, and ${next} will become its captain. Are you sure you want to leave?`,
     leaving: "Leaving…",
     cancel: "Cancel",
     onlyPlayer:
@@ -282,6 +287,8 @@ export const tournamentCopy = {
     removeTitle: (name: string) => `Remove ${name}?`,
     removeMessage: (name: string, team: string) =>
       `${name} will no longer be on ${team}. They can ask to join again while sign-ups are open.`,
+    removeClosedMessage: (name: string, team: string) =>
+      `Sign-ups for this tournament are closed. If you remove ${name}, they'll no longer be on ${team} and won't be able to join a team in this tournament again.`,
     removing: "Removing…",
   },
 

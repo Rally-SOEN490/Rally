@@ -18,6 +18,20 @@ import { teamStyles } from "./teamStyles";
 
 const copy = tournamentCopy.teamPage;
 
+// What the dialogs say. Once sign-ups close, leaving or being removed is for
+// good: the player can't sign up or join another team in this tournament, so
+// the dialog says so plainly.
+const leaveMessage = (team: TeamPage, nextCaptain: string | undefined) => {
+  if (team.signUps === "CLOSED")
+    return nextCaptain ? copy.leaveClosedCaptainMessage(nextCaptain) : copy.leaveClosedMessage;
+  return nextCaptain ? copy.leaveCaptainMessage(nextCaptain) : copy.leaveMessage;
+};
+
+const removeMessage = (team: TeamPage, name: string) =>
+  team.signUps === "CLOSED"
+    ? copy.removeClosedMessage(name, team.name)
+    : copy.removeMessage(name, team.name);
+
 // The captain removes a player: `ask(player)` opens "Remove Sam K.?", and the
 // page shows the server's updated team afterwards.
 export function useRemovePlayer(team: TeamPage, onRemoved: (team: TeamPage) => void) {
@@ -49,7 +63,7 @@ export function useRemovePlayer(team: TeamPage, onRemoved: (team: TeamPage) => v
     <ConfirmDialog
       visible={target !== null}
       title={copy.removeTitle(target?.displayName ?? "")}
-      message={copy.removeMessage(target?.displayName ?? "", team.name)}
+      message={removeMessage(team, target?.displayName ?? "")}
       cancelLabel={copy.cancel}
       confirmLabel={busy ? copy.removing : copy.remove}
       onCancel={close}
@@ -115,11 +129,7 @@ export function LeaveSection({ team }: { team: TeamPage }) {
       <ConfirmDialog
         visible={asking}
         title={copy.leaveTitle(team.name)}
-        message={
-          team.viewer.isCaptain && next
-            ? copy.leaveCaptainMessage(next.displayName)
-            : copy.leaveMessage
-        }
+        message={leaveMessage(team, team.viewer.isCaptain ? next?.displayName : undefined)}
         cancelLabel={copy.cancel}
         confirmLabel={busy ? copy.leaving : copy.leave}
         onCancel={close}

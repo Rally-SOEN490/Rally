@@ -107,6 +107,30 @@ it("tells the captain who takes over when they leave", async () => {
   ).toBeOnTheScreen();
 });
 
+it("warns that leaving is for good once sign-ups have closed", async () => {
+  await show(team({}, { signUps: "CLOSED" }), "sam");
+
+  await userEvent.press(screen.getByRole("button", { name: "Leave team" }));
+
+  expect(
+    dialog().getByText(
+      "Sign-ups for this tournament are closed. If you leave this team, you won't be able to join another team or sign up for this tournament again. Are you sure you want to leave?",
+    ),
+  ).toBeOnTheScreen();
+});
+
+it("warns a captain leaving after sign-ups close, and says who takes over", async () => {
+  await show(forCaptain({ signUps: "CLOSED" }), "alex");
+
+  await userEvent.press(screen.getByRole("button", { name: "Leave team" }));
+
+  expect(
+    dialog().getByText(
+      "Sign-ups for this tournament are closed. If you leave this team, you won't be able to join another team or sign up for this tournament again, and Sam K. will become its captain. Are you sure you want to leave?",
+    ),
+  ).toBeOnTheScreen();
+});
+
 it("says why the only player can't leave", async () => {
   await show(forCaptain({ players: [alex] }), "alex");
 
@@ -177,6 +201,18 @@ it("asks before removing, then shows the server's updated roster", async () => {
   expect(await screen.findByRole("header", { name: "ROSTER · 2" })).toBeOnTheScreen();
   expect(screen.queryByText("Sam K.")).not.toBeOnTheScreen();
   expect(screen.queryByTestId("confirm-dialog")).not.toBeOnTheScreen();
+});
+
+it("warns the captain that a player removed after sign-ups close can't come back", async () => {
+  await show(forCaptain({ signUps: "CLOSED" }), "alex");
+
+  await userEvent.press(screen.getByRole("button", { name: "Remove Sam K." }));
+
+  expect(
+    dialog().getByText(
+      "Sign-ups for this tournament are closed. If you remove Sam K., they'll no longer be on Spike Lee and won't be able to join a team in this tournament again.",
+    ),
+  ).toBeOnTheScreen();
 });
 
 it("keeps the player and shows why when removing fails", async () => {
