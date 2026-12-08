@@ -4,11 +4,12 @@
 import type { Database } from "../../db.ts";
 import type { Prisma } from "../../generated/prisma/client.ts";
 import { createTournamentRepository } from "./repository.ts";
-import { signUpsAt } from "./rules.ts";
+import { rostersLockedAt, signUpsAt } from "./rules.ts";
 
-// What the tournaments module offers the teams module: for a sign-up or a join
-// request, locks a published tournament until the transaction ends and says
-// whether sign-ups are open and which divisions it has; for a team page, the
+// What the tournaments module offers the teams module: for a sign-up, a join
+// request or a roster change, locks a published tournament until the
+// transaction ends and says whether sign-ups are open, whether rosters are
+// locked (it has started) and which divisions it has; for a team page, the
 // same without the lock. app.ts passes it to the teams module.
 export const createSignUpLookup = (db: Database) => {
   const tournaments = createTournamentRepository(db);
@@ -19,7 +20,13 @@ export const createSignUpLookup = (db: Database) => {
       transaction: Prisma.TransactionClient,
     ) => {
       const tournament = await tournaments.lockForSignUp(tournamentId, transaction);
-      return tournament && { signUps: signUpsAt(tournament, now), divisions: tournament.divisions };
+      return (
+        tournament && {
+          signUps: signUpsAt(tournament, now),
+          rostersLocked: rostersLockedAt(tournament, now),
+          divisions: tournament.divisions,
+        }
+      );
     },
     // A published tournament's name, whether sign-ups are open, and its
     // divisions. Null for a draft: drafts have no teams.
@@ -29,6 +36,7 @@ export const createSignUpLookup = (db: Database) => {
       return {
         name: tournament.name,
         signUps: signUpsAt(tournament, now),
+        rostersLocked: rostersLockedAt(tournament, now),
         divisions: tournament.divisions.map(({ id, name }) => ({ id, name })),
       };
     },

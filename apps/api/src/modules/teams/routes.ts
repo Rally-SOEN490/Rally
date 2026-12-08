@@ -9,6 +9,7 @@ import type { Answer } from "./join-requests.ts";
 import { createTeamRepository } from "./repository.ts";
 import {
   joinRequestBody,
+  playerParams,
   requestParams,
   signUpBody,
   teamChangeBody,
@@ -19,7 +20,33 @@ import { createTeamService, type Accounts, type SignUpInput, type Tournaments } 
 
 type TeamId = { Params: { id: string; teamId: string } };
 type RequestId = { Params: { id: string; teamId: string; requestId: string } };
+type PlayerId = { Params: { id: string; teamId: string; playerId: string } };
 type TeamService = ReturnType<typeof createTeamService>;
+
+// Leaving a team and removing a player (RALLY-43, RALLY-41).
+const registerRosterRoutes = (app: FastifyInstance, teams: TeamService) => {
+  // The caller leaves the team. Nothing to send back: they're no longer on it.
+  app.post<TeamId>(
+    "/:id/teams/:teamId/leave",
+    { schema: { params: teamParams } },
+    async (request, reply) => {
+      await teams.leave(request.firebaseUid, request.params.id, request.params.teamId);
+      return reply.code(204).send();
+    },
+  );
+
+  // The captain removes a player. Answers with the updated team page.
+  app.delete<PlayerId>(
+    "/:id/teams/:teamId/players/:playerId",
+    { schema: { params: playerParams } },
+    (request) =>
+      teams.removePlayer(request.firebaseUid, {
+        tournamentId: request.params.id,
+        teamId: request.params.teamId,
+        playerId: request.params.playerId,
+      }),
+  );
+};
 
 // The team page, its "Open to join requests" switch, and join requests
 // (RALLY-46, RALLY-38).
@@ -107,4 +134,5 @@ export const teamRoutes: FastifyPluginAsync<{
   );
 
   registerTeamPageRoutes(app, teams);
+  registerRosterRoutes(app, teams);
 };

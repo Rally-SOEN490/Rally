@@ -96,6 +96,8 @@ export const getTeam = async (
     tournament: { id: tournamentId, name: tournament.name },
     division: { id: division.id, name: division.name },
     signUps: tournament.signUps,
+    // Once the tournament starts, nobody can leave or be removed
+    rostersLocked: tournament.rostersLocked,
     players,
     viewer,
     ...(requests ? { requests } : {}),
