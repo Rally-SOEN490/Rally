@@ -2,7 +2,7 @@
 // AI contribution: 50% or more AI-generated
 
 import type { User } from "firebase/auth";
-import { request } from "@/lib/api";
+import { ApiError, request } from "@/lib/api";
 import {
   DIVISION_TYPES,
   FORMATS,
@@ -104,10 +104,14 @@ export type TournamentPage =
       isOrganizer: true;
       signUps: SignUps;
       organizerName: string;
-      divisions: BrowseDivision[];
+      divisions: OrganizerDivision[];
       myTeam: MyTeam | null;
       myJoinRequests: MyJoinRequest[];
     });
+
+// A division as its organizer sees it. `setup` says how far its Game set up
+// is: pools saved with every team assigned, and the playoff saved.
+export type OrganizerDivision = BrowseDivision & { setup?: { pools: boolean; playoffs: boolean } };
 
 // One of the viewer's join requests in a tournament (RALLY-38): still waiting,
 // or declined. Empty once they are on a team.
@@ -120,6 +124,18 @@ export type MyJoinRequest = {
 
 export const getTournamentPage = (user: User, id: string): Promise<TournamentPage> =>
   request(user, "GET", `/tournaments/${id}`);
+
+// ---------- Game set up (RALLY-281) ----------
+
+export type OrganizerPage = Extract<TournamentPage, { isOrganizer: true }>;
+
+// The page as its organizer sees it, for screens only they may open, such as
+// Game set up. Anyone else gets "not found", as on the setup screens.
+export const getOrganizerPage = async (user: User, id: string): Promise<OrganizerPage> => {
+  const page = await getTournamentPage(user, id);
+  if (!page.isOrganizer) throw new ApiError(404, "Tournament not found.");
+  return page;
+};
 
 // ---------- Signing up a team (RALLY-36) ----------
 
@@ -198,6 +214,8 @@ export type TeamPage = {
   tournament: { id: string; name: string };
   division: { id: string; name: string };
   signUps: SignUps;
+  // True once the tournament has started: nobody can leave or be removed.
+  rostersLocked: boolean;
   // The captain first, then by when they joined.
   players: TeamPlayer[];
   viewer: {
@@ -247,6 +265,19 @@ export const answerJoinRequest = (
     "POST",
     `/tournaments/${tournamentId}/teams/${teamId}/join-requests/${requestId}/${answer}`,
   );
+
+// Leaves a team. The server answers with nothing.
+export const leaveTeam = (user: User, tournamentId: string, teamId: string): Promise<void> =>
+  request(user, "POST", `/tournaments/${tournamentId}/teams/${teamId}/leave`);
+
+// The captain removes a player. Answers with the updated page.
+export const removeTeamPlayer = (
+  user: User,
+  tournamentId: string,
+  teamId: string,
+  playerId: string,
+): Promise<TeamPage> =>
+  request(user, "DELETE", `/tournaments/${tournamentId}/teams/${teamId}/players/${playerId}`);
 
 // "Chloé M." → "CM", for a player's round avatar.
 export const initials = (name: string) =>

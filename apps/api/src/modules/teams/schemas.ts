@@ -32,6 +32,12 @@ export const teamParams = {
   properties: { id: uuid, teamId: uuid },
 } as const;
 
+export const playerParams = {
+  type: "object",
+  required: ["id", "teamId", "playerId"],
+  properties: { id: uuid, teamId: uuid, playerId: uuid },
+} as const;
+
 export const requestParams = {
   type: "object",
   required: ["id", "teamId", "requestId"],

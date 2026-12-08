@@ -9,7 +9,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { tournamentPaths } from "@/lib/organizer-tournaments";
 import { playerProfilePath } from "@/lib/player-profile";
 import { useSession } from "@/lib/session";
-import { getTeamPage, type TeamPage } from "@/lib/tournaments";
+import { getTeamPage, type TeamPage, type TeamPlayer } from "@/lib/tournaments";
 import { playerProfileCopy as profileCopy } from "@/translations/player-profile.en";
 import { tournamentCopy } from "@/translations/tournaments.en";
 import { GREEN, MUTED } from "../styles";
@@ -18,6 +18,7 @@ import { AskToJoinSheet } from "./askToJoinSheet";
 import { Avatar } from "./avatar";
 import { OpenSwitchCard, RequestsCard } from "./captainCards";
 import { BackButton, LoadStatus, useLoaded } from "./loading";
+import { LeaveSection, useRemovePlayer } from "./rosterActions";
 import { teamStyles } from "./teamStyles";
 
 const copy = tournamentCopy.teamPage;
@@ -30,7 +31,30 @@ const summary = (team: TeamPage) => {
   return count;
 };
 
-function Roster({ team, myId }: { team: TeamPage; myId: string | undefined }) {
+// The captain can remove anyone but themselves until the roster locks.
+function RemoveButton({ player, onPress }: { player: TeamPlayer; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={copy.removeLabel(player.displayName)}
+      onPress={onPress}
+      style={({ pressed }) => [teamStyles.removeButton, pressed && pageStyles.pressed]}
+    >
+      <Text style={teamStyles.removeText}>{copy.remove}</Text>
+    </Pressable>
+  );
+}
+
+function Roster({
+  team,
+  myId,
+  onRemove,
+}: {
+  team: TeamPage;
+  myId: string | undefined;
+  onRemove: (player: TeamPlayer) => void;
+}) {
+  const canRemove = team.viewer.isCaptain && !team.rostersLocked;
   return (
     <View style={teamStyles.card}>
       <Text style={teamStyles.label} accessibilityRole="header">
@@ -38,29 +62,31 @@ function Roster({ team, myId }: { team: TeamPage; myId: string | undefined }) {
       </Text>
       {team.players.map((player, index) => {
         const isMe = player.id === myId;
+        // The player opens their profile; the captain's Remove sits beside
+        // it, not inside, so screen readers can reach both.
         return (
-          <Pressable
-            key={player.id}
-            accessibilityRole="link"
-            accessibilityHint={profileCopy.openProfile(player.displayName)}
-            onPress={() => router.push(playerProfilePath(player.id, myId))}
-            style={({ pressed }) => [
-              teamStyles.personRow,
-              index > 0 && teamStyles.divided,
-              pressed && pageStyles.pressed,
-            ]}
-          >
-            <Avatar name={player.displayName} isMe={isMe} />
-            <Text style={[teamStyles.personName, { flex: 1 }]}>
-              {isMe ? copy.you(player.displayName) : player.displayName}
-            </Text>
-            {player.isCaptain && (
-              <View style={teamStyles.tag}>
-                <Text style={teamStyles.tagText}>{copy.captain}</Text>
-              </View>
+          <View key={player.id} style={[teamStyles.personRow, index > 0 && teamStyles.divided]}>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityHint={profileCopy.openProfile(player.displayName)}
+              onPress={() => router.push(playerProfilePath(player.id, myId))}
+              style={({ pressed }) => [teamStyles.requester, pressed && pageStyles.pressed]}
+            >
+              <Avatar name={player.displayName} isMe={isMe} />
+              <Text style={[teamStyles.personName, { flex: 1 }]}>
+                {isMe ? copy.you(player.displayName) : player.displayName}
+              </Text>
+              {player.isCaptain && (
+                <View style={teamStyles.tag}>
+                  <Text style={teamStyles.tagText}>{copy.captain}</Text>
+                </View>
+              )}
+              <Ionicons name="chevron-forward" size={16} color={MUTED} />
+            </Pressable>
+            {canRemove && !player.isCaptain && (
+              <RemoveButton player={player} onPress={() => onRemove(player)} />
             )}
-            <Ionicons name="chevron-forward" size={16} color={MUTED} />
-          </Pressable>
+          </View>
         );
       })}
     </View>
@@ -124,6 +150,7 @@ function TeamContent({
 }) {
   const { account } = useSession();
   const [asking, setAsking] = useState(false);
+  const removing = useRemovePlayer(team, onChanged);
   const captain = team.players.find(({ isCaptain }) => isCaptain);
   return (
     <>
@@ -136,8 +163,10 @@ function TeamContent({
         <Text style={teamStyles.subtitle}>{summary(team)}</Text>
         {team.viewer.isCaptain && <OpenSwitchCard team={team} onChanged={onChanged} />}
         {team.viewer.isCaptain && <RequestsCard team={team} onAnswered={onRefresh} />}
-        <Roster team={team} myId={account?.id} />
+        <Roster team={team} myId={account?.id} onRemove={removing.ask} />
+        <LeaveSection team={team} />
       </ScrollView>
+      {removing.dialog}
       <JoinBar team={team} onAsk={() => setAsking(true)} />
       {asking && (
         <AskToJoinSheet
@@ -157,9 +186,10 @@ function TeamContent({
   );
 }
 
-// A team's page (RALLY-46), from the Figma "T1 · Team page" frame: its
+// A team's page, from the Figma "T1 · Team page" frame: its
 // tournament, division and roster. Its captain also turns join requests on or
-// off and answers them (RALLY-38); anyone else can ask to join.
+// off and answers them, and removes players; its players
+// can leave; anyone else can ask to join.
 export function TeamPageScreen({ id, teamId }: { id: string; teamId: string }) {
   const { loaded, retry, reload, show } = useLoaded(
     (user) => getTeamPage(user, id, teamId),

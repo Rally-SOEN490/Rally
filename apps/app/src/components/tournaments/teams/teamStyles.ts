@@ -2,7 +2,7 @@
 // AI contribution: 50% or more AI-generated
 
 import { StyleSheet } from "react-native";
-import { GREEN, LIME, MUTED } from "../styles";
+import { GREEN, LIME, MUTED, RED } from "../styles";
 
 // The team screens in the Figma mock-ups: "Registered teams", "T1 · Team page",
 // "J1 · Join a team" and "J2 · Ask to join". The screen, titles and back button
@@ -115,6 +115,26 @@ export const teamStyles = StyleSheet.create({
   },
   acceptText: { color: "#ffffff", fontSize: 13, fontWeight: "700" },
   error: { fontSize: 13, color: "#c62828" },
+  // ---------- Leaving and removing ----------
+  removeButton: {
+    paddingHorizontal: 10,
+    height: 28,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: CHIP_BORDER,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  removeText: { fontSize: 12.5, fontWeight: "700", color: RED },
+  leaveButton: {
+    minHeight: 48,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: RED,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  leaveText: { fontSize: 15, fontWeight: "700", color: RED },
   // ---------- Join a team ----------
   filterRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   filter: {

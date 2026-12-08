@@ -59,6 +59,7 @@ const lockForSignUp = async (id: string, transaction: Transaction) => {
     select: {
       registrationOpensAt: true,
       registrationClosesAt: true,
+      startsAt: true,
       divisions: { select: { id: true, name: true, maxTeams: true } },
     },
   });

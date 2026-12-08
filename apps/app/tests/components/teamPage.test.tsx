@@ -37,6 +37,7 @@ const forPlayer: TeamPage = {
   tournament: { id: "t1", name: "Verdun Winter Cup" },
   division: { id: "d1", name: "6v6 Co-ed B" },
   signUps: "OPEN",
+  rostersLocked: false,
   players: [
     { id: "alex", displayName: "Alex D.", isCaptain: true },
     { id: "sam", displayName: "Sam K.", isCaptain: false },

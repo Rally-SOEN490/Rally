@@ -57,6 +57,8 @@ export function Stepper({
   onChange,
   lessLabel,
   moreLabel,
+  step = 1,
+  disabled = false,
 }: {
   value: number | null;
   text: string;
@@ -65,23 +67,27 @@ export function Stepper({
   onChange: (value: number) => void;
   lessLabel: string;
   moreLabel: string;
+  // How much each tap changes the value, like 15 for seconds.
+  step?: number;
+  // Dimmed, with both buttons off, like the point cap when Cap is off.
+  disabled?: boolean;
 }) {
-  const canLess = value !== null && value > min;
-  const canMore = value === null || value < max;
+  const canLess = !disabled && value !== null && value - step >= min;
+  const canMore = !disabled && (value === null || value + step <= max);
   return (
-    <View style={styles.stepper}>
+    <View style={[styles.stepper, disabled && styles.disabled]}>
       <StepButton
         icon="remove"
         label={lessLabel}
         enabled={canLess}
-        onPress={() => onChange(value! - 1)}
+        onPress={() => onChange(value! - step)}
       />
       <Text style={styles.stepperValue}>{text}</Text>
       <StepButton
         icon="add"
         label={moreLabel}
         enabled={canMore}
-        onPress={() => onChange(value === null ? min : value + 1)}
+        onPress={() => onChange(value === null ? min : value + step)}
       />
     </View>
   );

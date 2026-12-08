@@ -16,6 +16,9 @@ Then the organizer's list of registered teams (RALLY-53 #75), the team page (RAL
 - **Joining takes the captain's yes** (RALLY-38). A player asks to join a team, with an optional message; its captain accepts or declines. New teams take requests; the captain can turn that off ("Open to join requests"), and closed teams don't show in Join a team.
 - **Requests follow sign-ups:** a player can ask only while sign-ups are open. The captain can still answer the requests sent in time after they close.
 - **A captain who deletes their account hands the team on** to whoever joined it next. A team left with nobody is deleted.
+- **Rosters lock when the tournament starts** (RALLY-41, RALLY-43). Until then a player can leave and a captain can remove players, even after sign-ups close; after, nobody can, so the players who played stay on the team.
+- **A captain who leaves hands the team on** to whoever joined it next, like deleting their account.
+- **The last player can't leave.** The team would keep its spot (and any payment) with nobody on it, so they withdraw the team instead (issue #78).
 
 ## Module
 
@@ -156,6 +159,26 @@ In the app, following the Figma frames:
 - **The tournament page** shows **Your join requests** (waiting or declined, each opening the team) until the player is on a team, and the "You're on…" bar opens the team page.
 
 **Differences from the mock-ups:** the team screens use the app's light style, like the tournament page, rather than the mock-ups' dark green header. "6 / 8 players" is "6 players": teams have no player limit. The team note ("Need a setter"), Invite players and notifications for requests (RALLY-121 #143) aren't part of these stories.
+
+## Leaving and removing players (RALLY-43, RALLY-41)
+
+| Request                                              | Who         | Does                                                                    |
+| ---------------------------------------------------- | ----------- | ----------------------------------------------------------------------- |
+| `POST /tournaments/:id/teams/:teamId/leave`          | Its players | Leaves the team. A captain hands it to the player who joined next. 204. |
+| `DELETE /tournaments/:id/teams/:teamId/players/:pid` | Its captain | Removes another player. Answers with the updated team page.             |
+
+Both lock the tournament like a sign-up, so they can't race a join request being accepted. Only the `team_members` row goes: the player's answered join requests stay, as a record, and a removed player can ask to join again while sign-ups are open. No table changed.
+
+| Refused when                           | Answer                                                                                                           |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| The tournament has started             | 409 "This tournament has started, so its rosters are locked."                                                    |
+| Leaving a team you aren't on           | 404 "You're not on this team."                                                                                   |
+| Leaving as the only player             | 409 "You're the only player on this team, so you can't leave it. Withdraw the team from the tournament instead." |
+| Removing, by anyone but the captain    | 403 "Only the team's captain can remove players."                                                                |
+| The captain removing themselves        | 409 "You can't remove yourself. Leave the team instead."                                                         |
+| Removing someone who isn't on the team | 404 "This player isn't on the team."                                                                             |
+
+The team page sends `rostersLocked`. In the app, its players see **Leave team** at the bottom of the team page (the only player, and everyone once the roster locks, see why not instead), and the captain sees **Remove** beside each other player. Both ask first with the app's confirmation dialog; leaving goes back to the tournament page. The Figma has no screens for these, so they follow the team page and the dialogs used elsewhere in the app. Telling the player they were removed is the notifications story (RALLY-121 #143).
 
 ## App
 

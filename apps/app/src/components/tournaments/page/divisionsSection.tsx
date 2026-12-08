@@ -1,18 +1,18 @@
 // Copyright (c) 2026 Rally. All rights reserved.
 // AI contribution: 50% or more AI-generated
 
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { tournamentPaths } from "@/lib/organizer-tournaments";
 import { summarizeDivisions, type TournamentPage } from "@/lib/tournaments";
 import { tournamentCopy } from "@/translations/tournaments.en";
-import { divisionDetail, spotsLeftIn } from "./pageModel";
+import { divisionDetail, gameSetupPath, spotsLeftIn } from "./pageModel";
 import { pageStyles } from "./pageStyles";
 
 const copy = tournamentCopy.page;
 
-// The teams in the tournament. Team lists don't exist yet (RALLY-53), so
-// nothing here opens anything: no "See all", no arrows.
+// Division rows show capacity. The organizer opens the team list separately.
 export function DivisionsSection({ page }: { page: TournamentPage }) {
   const { divisions } = page;
   if (divisions.length === 0) return null;
@@ -66,6 +66,25 @@ export function RegisteredTeams({ tournamentId }: { tournamentId: string }) {
       style={({ pressed }) => [pageStyles.outlineButton, pressed && pageStyles.pressed]}
     >
       <Text style={pageStyles.outlineButtonText}>{copy.registeredTeams}</Text>
+    </Pressable>
+  );
+}
+
+// The organizer's way into Game set up (RALLY-281), under the teams.
+export function GameSetupButton({ page }: { page: TournamentPage }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={copy.gameSetup}
+      onPress={() => router.push(gameSetupPath(page))}
+      style={({ pressed }) => [
+        pageStyles.primaryButton,
+        pageStyles.iconButton,
+        pressed && pageStyles.pressed,
+      ]}
+    >
+      <Ionicons name="options-outline" size={20} color="#ffffff" />
+      <Text style={pageStyles.primaryText}>{copy.gameSetup}</Text>
     </Pressable>
   );
 }
