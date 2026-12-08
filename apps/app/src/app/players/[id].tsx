@@ -9,6 +9,6 @@ import { useSession } from "@/lib/session";
 export default function PlayerProfile() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { account } = useSession();
-  if (id === account?.id) return <Redirect href="/profile" />;
+  if (account && id.toLowerCase() === account.id.toLowerCase()) return <Redirect href="/profile" />;
   return <PlayerProfileScreen id={id} />;
 }

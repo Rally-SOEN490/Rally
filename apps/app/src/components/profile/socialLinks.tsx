@@ -6,6 +6,7 @@ import * as Linking from "expo-linking";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import type { RallyUser } from "@/lib/api";
 import { socialHandle } from "@/lib/player-profile";
+import { playerProfileCopy as profileCopy } from "@/translations/player-profile.en";
 
 const InstagramLogo = () => (
   <View style={styles.instagramLogo}>
@@ -91,7 +92,7 @@ export function PlayerSocialLinks({
           <Pressable
             key={name}
             accessibilityRole="link"
-            accessibilityLabel={handle ? `${name}, @${handle}` : `${name} profile`}
+            accessibilityLabel={profileCopy.socialLink(name, handle)}
             onPress={() => void openSocialLink(name, url)}
             style={({ pressed }) => [styles.socialLink, pressed && styles.socialLinkPressed]}
           >

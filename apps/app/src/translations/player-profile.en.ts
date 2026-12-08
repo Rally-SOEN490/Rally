@@ -9,6 +9,8 @@ export const playerProfileCopy = {
   // The link on a player's name: "Open Léa R.'s profile"
   openProfile: (name: string) => `Open ${name}'s profile`,
   photo: (name: string) => `${name}'s profile photo`,
+  socialLink: (site: string, handle: string | null) =>
+    handle ? `${site}, @${handle}` : `${site} profile`,
   matches: "Matches",
   wins: "Wins",
   topFour: "Top 4",

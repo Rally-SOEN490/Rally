@@ -162,6 +162,15 @@ it("shows a player opening their own profile the editable one, in the You tab", 
   expect(screen.queryByText(/Player profile page/)).not.toBeOnTheScreen();
 });
 
+it("recognizes the player's own profile when the address is in upper case", async () => {
+  const id = "abcdef12-3456-4789-abcd-ef1234567890";
+  jest.mocked(getMyAccount).mockResolvedValue({ ...account, id });
+  await renderApp(`/players/${id.toUpperCase()}`);
+  await act(async () => reportUser(verified));
+  expect(await screen.findByText("Profile screen")).toBeOnTheScreen();
+  expect(screen.queryByText(/Player profile page/)).not.toBeOnTheScreen();
+});
+
 it("lets a verified user open the tournament setup (the API decides who may create)", async () => {
   await renderApp("/tournaments/new");
   await act(async () => reportUser(verified));
