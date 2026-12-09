@@ -17,13 +17,13 @@ Tools named in Rally's acknowledgments so far. Add any other tool you used.
 
 ## Tooling contributions
 
-### RALLY-150: staging containers
+### RALLY-296: staging containers
 
-OpenAI Codex also generated `.github/workflows/staging-images.yml` to build the three images on pushes to `main` or manual dispatch, validate public web configuration, and retain commit-tagged image archives for seven days. It updated the staging documentation and README. Local checks passed for YAML parsing, main/manual triggers, read-only permissions, matching Docker targets, build/export settings, and configuration validation with complete, missing, and whitespace-only values. `git diff --check` passed. The workflow does not publish to a registry or deploy. Remote execution remains unverified until the changes are committed and the workflow runs on GitHub.
+Issue [#440](https://github.com/Rally-SOEN490/Rally/issues/440) follows the [RALLY-150 staging investigation (#172)](https://github.com/Rally-SOEN490/Rally/issues/172). OpenAI Codex generated the staging `Dockerfile`, Nginx configuration, Docker ignore rules, build workflow, and supporting documentation in `4191776` for [PR #441](https://github.com/Rally-SOEN490/Rally/pull/441). The contributor declared the container configuration 50% or more AI-generated. Codex addressed review feedback by adding pull request builds with placeholder web configuration, updating the web build to Node 24, pinning the base images, and running build and container checks.
 
-Issue: [#172](https://github.com/Rally-SOEN490/Rally/issues/172). Pull request: not opened. OpenAI Codex generated the root `Dockerfile` and `docker/staging/nginx.conf`, updated `.dockerignore`, and documented staging packaging in `docs/architecture/staging.md`. The new container configuration is 50% or more AI-generated. It separates the migration job, production-mode API runtime, and static Expo web server, and preserves the existing development containers. Nginx is a proposed hosting dependency pending team review.
+The contributor confirmed that `69b5d60` (gitlink removal) and `6172106` (`.gitignore` update) had no AI assistance. All three published commit messages lack the acknowledgment line and issue reference checked by Rally's AI checklist.
 
-Verification: reviewed paths, package scripts, Prisma generation, runtime configuration, and the database-backed health route against the repository. API type-checking passed after regenerating its stale local Prisma client. Web export with dummy public configuration, app lint, and app type-checking were attempted but blocked by the local installation missing `@react-native-async-storage/async-storage` (already declared in the manifest and lockfile). Docker image build, Nginx configuration validation, and container smoke testing remain unverified because Docker Desktop's Linux engine was not running. No deployment was performed.
+Verification: local Linux AMD64 builds passed for `migrations`, `runtime`, and `web` using the committed lockfiles. The migration image applied all 32 migrations to a disposable PostgreSQL 17 database. The API and web containers passed their Docker health checks. `nginx -t` passed and Nginx served the exported Expo index. Local workflow checks covered the target matrix, triggers, archive conditions, and public configuration validation with complete, missing, and whitespace-only values. The revised workflow's GitHub execution and staging deployment remain pending.
 
 ### RALLY-149: pull request quality checks
 

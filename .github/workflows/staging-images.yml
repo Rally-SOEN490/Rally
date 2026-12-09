@@ -4,6 +4,8 @@
 name: Staging images
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
@@ -27,14 +29,14 @@ jobs:
           - target: migrations
             image: rally-api-migrations
     env:
-      # Public client configuration only; no backend credentials are needed.
-      EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
-      EXPO_PUBLIC_FIREBASE_API_KEY: ${{ vars.EXPO_PUBLIC_FIREBASE_API_KEY }}
-      EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ vars.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN }}
-      EXPO_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.EXPO_PUBLIC_FIREBASE_PROJECT_ID }}
-      EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ vars.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET }}
-      EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
-      EXPO_PUBLIC_FIREBASE_APP_ID: ${{ vars.EXPO_PUBLIC_FIREBASE_APP_ID }}
+      # PRs can build without access to staging configuration.
+      EXPO_PUBLIC_API_URL: ${{ github.event_name == 'pull_request' && 'https://rally-api-ci.invalid' || vars.EXPO_PUBLIC_API_URL }}
+      EXPO_PUBLIC_FIREBASE_API_KEY: ${{ github.event_name == 'pull_request' && 'ci-placeholder' || vars.EXPO_PUBLIC_FIREBASE_API_KEY }}
+      EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ github.event_name == 'pull_request' && 'rally-ci.invalid' || vars.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+      EXPO_PUBLIC_FIREBASE_PROJECT_ID: ${{ github.event_name == 'pull_request' && 'rally-ci' || vars.EXPO_PUBLIC_FIREBASE_PROJECT_ID }}
+      EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ github.event_name == 'pull_request' && 'rally-ci.invalid' || vars.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+      EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ github.event_name == 'pull_request' && '000000000000' || vars.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
+      EXPO_PUBLIC_FIREBASE_APP_ID: ${{ github.event_name == 'pull_request' && 'ci-placeholder' || vars.EXPO_PUBLIC_FIREBASE_APP_ID }}
     steps:
       - uses: actions/checkout@v4
       - name: Validate staging web configuration
@@ -78,10 +80,12 @@ jobs:
           IMAGE: ${{ matrix.image }}:${{ github.sha }}
         run: docker run --rm "$IMAGE" -t
       - name: Export image
+        if: github.event_name != 'pull_request'
         env:
           IMAGE: ${{ matrix.image }}:${{ github.sha }}
         run: docker save --output "$RUNNER_TEMP/image.tar" "$IMAGE"
       - name: Upload image archive
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.image }}-${{ github.sha }}

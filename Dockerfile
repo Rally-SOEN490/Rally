@@ -2,7 +2,7 @@
 # AI contribution: 50% or more AI-generated
 
 # Staging images. Build from the repository root; see docs/architecture/staging.md.
-FROM node:22-bookworm-slim AS web-build
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS web-build
 WORKDIR /app
 RUN chown node:node /app
 USER node
@@ -24,7 +24,7 @@ ENV NODE_ENV=production CI=1 EXPO_NO_DOTENV=1
 RUN node -e "for (const key of ['EXPO_PUBLIC_API_URL', 'EXPO_PUBLIC_FIREBASE_API_KEY', 'EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN', 'EXPO_PUBLIC_FIREBASE_PROJECT_ID', 'EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET', 'EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID', 'EXPO_PUBLIC_FIREBASE_APP_ID']) { if (!process.env[key]) throw new Error('Missing build argument: ' + key); }" \
     && npm run build:web
 
-FROM nginx:stable-alpine AS web
+FROM nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3 AS web
 COPY docker/staging/nginx.conf /etc/nginx/nginx.conf
 COPY --from=web-build --chown=nginx:nginx /app/dist /usr/share/nginx/html
 USER nginx
@@ -34,7 +34,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
 ENTRYPOINT ["nginx"]
 CMD ["-g", "daemon off;"]
 
-FROM node:22-bookworm-slim AS base
+FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS base
 RUN apt-get update \
     && apt-get install -y --no-install-recommends openssl \
     && rm -rf /var/lib/apt/lists/*
