@@ -61,23 +61,4 @@ export const gameSetupStyles = StyleSheet.create({
   headerSpacer: { width: 40 },
   divisionTitle: { fontSize: 30, fontWeight: "800", color: INK, marginTop: 4 },
   divisionDetail: { fontSize: 14, color: MUTED, marginTop: 2 },
-  soonCard: {
-    backgroundColor: "#ffffff",
-    borderRadius: 18,
-    paddingHorizontal: 24,
-    paddingVertical: 32,
-    alignItems: "center",
-    gap: 8,
-  },
-  soonIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: ICON_TILE,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 4,
-  },
-  soonTitle: { fontSize: 17, fontWeight: "800", color: INK, textAlign: "center" },
-  soonMessage: { fontSize: 14, lineHeight: 20, color: MUTED, textAlign: "center", maxWidth: 300 },
 });
