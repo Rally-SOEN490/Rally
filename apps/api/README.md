@@ -45,6 +45,8 @@ After pulling new code, run `npm install` and `npm run db:deploy` in case someon
 | `npm run db:migrate -- --name <name>` | Creates a migration after you change the schema                              |
 | `npm run db:studio`                   | Opens a web page where you can browse and edit the tables                    |
 
+The API type-check uses the TypeScript 7 CLI. ESLint still uses the TypeScript 6 JavaScript API through Microsoft's compatibility package.
+
 ## Changing the database
 
 1. Edit `prisma/schema.prisma`.
