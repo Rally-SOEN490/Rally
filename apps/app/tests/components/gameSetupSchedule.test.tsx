@@ -11,6 +11,7 @@ import {
   generateSchedule,
   getSchedule,
   previewChange,
+  publishSchedule,
   type ScheduleProblem,
 } from "@/lib/schedule";
 import { useSession } from "@/lib/session";
@@ -45,6 +46,7 @@ jest.mock("@/lib/schedule", () => ({
   generateSchedule: jest.fn(),
   previewChange: jest.fn(),
   applyChange: jest.fn(),
+  publishSchedule: jest.fn(),
 }));
 
 beforeEach(() => {
@@ -55,6 +57,7 @@ beforeEach(() => {
   jest.mocked(generateSchedule).mockReset();
   jest.mocked(previewChange).mockReset();
   jest.mocked(applyChange).mockReset();
+  jest.mocked(publishSchedule).mockReset();
 });
 
 const openSchedule = async () => {
@@ -496,4 +499,95 @@ it("shows why a tool's change failed", async () => {
   expect(
     await screen.findByText("This match is locked. Unlock it to change it."),
   ).toBeOnTheScreen();
+});
+
+// ---------- Publish (RALLY-217) ----------
+
+const warning: ScheduleProblem = {
+  severity: "WARNING",
+  code: "OVER_DAILY_LIMIT",
+  matchKeys: ["pool:team2:team3"],
+  teamIds: ["team2"],
+  message: "A team plays more than 3 matches in one day.",
+};
+
+it("publishes from the summary, and then says what players see", async () => {
+  jest.mocked(publishSchedule).mockResolvedValue({
+    ...generated(),
+    published: { version: 1, publishedAt: "2027-11-01T12:00:00.000Z", upToDate: true },
+  });
+  await openProposed();
+  await userEvent.press(screen.getByRole("button", { name: "Publish" }));
+
+  expect(screen.getByRole("header", { name: "Publish the schedule" })).toBeOnTheScreen();
+  expect(screen.getByText("Ready to publish. 6 matches on 3 courts.")).toBeOnTheScreen();
+  expect(screen.getByText("Players see the schedule")).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole("button", { name: "Publish schedule" }));
+
+  expect(publishSchedule).toHaveBeenCalledWith({}, "t1", false);
+  expect(await screen.findByText("Schedule published")).toBeOnTheScreen();
+  expect(screen.getByText("Published · version 1 · players see this")).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Publish again" })).toBeOnTheScreen();
+});
+
+it("lists the warnings and publishes anyway once checked", async () => {
+  jest.mocked(getSchedule).mockResolvedValue(generated({ problems: [warning] }));
+  jest.mocked(publishSchedule).mockResolvedValue(generated());
+  await render(<GameSetupScreen id="t1" divisionId="d1" initialTab="schedule" />);
+  await userEvent.press(await screen.findByRole("button", { name: "Publish" }));
+
+  expect(screen.getByText("1 warning to check")).toBeOnTheScreen();
+  expect(screen.getByText("Net Profits plays more than 3 matches that day.")).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole("button", { name: "Publish anyway" }));
+  expect(publishSchedule).toHaveBeenCalledWith({}, "t1", true);
+});
+
+it("can't publish with errors, and says why", async () => {
+  jest.mocked(getSchedule).mockResolvedValue(generated({ problems: [clash] }));
+  await render(<GameSetupScreen id="t1" divisionId="d1" initialTab="schedule" />);
+
+  expect(await screen.findByRole("button", { name: "Publish" })).toBeDisabled();
+  expect(
+    screen.getByText(
+      "Fix the errors before publishing. Tap the problems under the grid to see them.",
+    ),
+  ).toBeOnTheScreen();
+});
+
+it("can't publish while a match is off the grid", async () => {
+  const schedule = generated();
+  schedule.schedule!.matches = schedule.schedule!.matches.map((m) =>
+    m.code === "F"
+      ? { ...m, court: null, startsAt: null, endsAt: null, unscheduledReason: "x" }
+      : m,
+  );
+  jest.mocked(getSchedule).mockResolvedValue(schedule);
+  await render(<GameSetupScreen id="t1" divisionId="d1" initialTab="schedule" />);
+
+  expect(await screen.findByRole("button", { name: "Publish" })).toBeDisabled();
+  expect(screen.getByText("Place every match on the grid before publishing.")).toBeOnTheScreen();
+});
+
+it("says when the draft has changes players don't see yet", async () => {
+  jest.mocked(getSchedule).mockResolvedValue({
+    ...generated(),
+    published: { version: 2, publishedAt: "2027-11-01T12:00:00.000Z", upToDate: false },
+  });
+  await render(<GameSetupScreen id="t1" divisionId="d1" initialTab="schedule" />);
+
+  expect(
+    await screen.findByText("Draft · changes since version 2 aren't published yet"),
+  ).toBeOnTheScreen();
+});
+
+it("shows the server's reason when publishing is refused", async () => {
+  jest
+    .mocked(publishSchedule)
+    .mockRejectedValue(new ApiError(409, "Fix the schedule's errors before publishing."));
+  await openProposed();
+  await userEvent.press(screen.getByRole("button", { name: "Publish" }));
+  await userEvent.press(screen.getByRole("button", { name: "Publish schedule" }));
+
+  expect(await screen.findByText("Fix the schedule's errors before publishing.")).toBeOnTheScreen();
+  expect(screen.getByTestId("schedule-publish-sheet")).toBeOnTheScreen();
 });

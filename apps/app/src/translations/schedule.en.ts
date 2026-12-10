@@ -14,6 +14,33 @@ export const scheduleCopy = {
   loading: "Loading the schedule…",
   nothingYet: "Nothing scheduled yet",
   draft: "Proposed schedule · Draft · players can't see it yet",
+  // Once published (RALLY-217).
+  publishedUpToDate: (version: number) => `Published · version ${version} · players see this`,
+  publishedBehind: (version: number) =>
+    `Draft · changes since version ${version} aren't published yet`,
+  publish: "Publish",
+  publishAgain: "Publish again",
+  publishTitle: "Publish the schedule",
+  publishReady: (matches: number, courts: number) =>
+    `Ready to publish. ${matches} matches on ${courts} ${courts === 1 ? "court" : "courts"}.`,
+  summary: "SUMMARY",
+  poolMatches: "Pool matches",
+  playoffMatches: "Playoff matches",
+  mostInADay: "Most matches for a team in a day",
+  refereeDuties: "Referee duties per team",
+  lockedByYou: "Locked by you",
+  whenYouPublish: "WHEN YOU PUBLISH",
+  playersSee: "Players see the schedule",
+  replaces: "Publishing again replaces this version",
+  warningsToCheck: (count: number) => `${count} ${count === 1 ? "warning" : "warnings"} to check`,
+  publishAnyway: "Publish anyway",
+  publishSchedule: "Publish schedule",
+  publishedNotice: "Schedule published",
+  blockers: {
+    OUT_OF_DATE: "The pools or playoffs changed since Generate. Generate again first.",
+    OFF_GRID: "Place every match on the grid before publishing.",
+    ERRORS: "Fix the errors before publishing. Tap the problems under the grid to see them.",
+  },
   whatWillBeScheduled: "WHAT WILL BE SCHEDULED",
   // "Pool play · 4 pools of 3"
   poolPlay: (pools: number[]) => {

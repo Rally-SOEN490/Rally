@@ -93,6 +93,8 @@ export type Schedule = {
     matches: ScheduledMatch[];
     problems: ScheduleProblem[];
   } | null;
+  // What players see (RALLY-217), and whether the draft has changed since.
+  published: { version: number; publishedAt: string; upToDate: boolean } | null;
 };
 
 const schedulePath = (id: string) => `/tournaments/${id}/schedule`;
@@ -148,6 +150,45 @@ export const applyChange = (
   change: ScheduleChange,
 ): Promise<Schedule & { newProblems: ScheduleProblem[] }> =>
   request(user, "POST", `${schedulePath(id)}/changes`, { preview: false, change });
+
+// Publish (RALLY-217): players see this version; publishing again replaces it.
+export const publishSchedule = (
+  user: User,
+  id: string,
+  acknowledgeWarnings: boolean,
+): Promise<Schedule> =>
+  request(user, "POST", `${schedulePath(id)}/publish`, { acknowledgeWarnings });
+
+// Why the draft can't be published yet, as the server decides it too.
+export type PublishBlocker = "OUT_OF_DATE" | "OFF_GRID" | "ERRORS";
+
+export const publishBlocker = (schedule: Schedule): PublishBlocker | null => {
+  const draft = schedule.schedule;
+  if (!draft) return null;
+  if (draft.outOfDate) return "OUT_OF_DATE";
+  if (draft.matches.some((match) => match.startsAt === null)) return "OFF_GRID";
+  if (draft.problems.some((problem) => problem.severity === "ERROR")) return "ERRORS";
+  return null;
+};
+
+// The publish screen's summary: matches, the busiest day, referee duties.
+export const publishSummary = (schedule: Schedule) => {
+  const matches = schedule.schedule?.matches ?? [];
+  const duties = new Map<string, number>();
+  for (const team of schedule.teams) duties.set(team.id, 0);
+  for (const match of matches)
+    if (match.refereeTeamId)
+      duties.set(match.refereeTeamId, (duties.get(match.refereeTeamId) ?? 0) + 1);
+  const counts = [...duties.values()];
+  return {
+    poolMatches: matches.filter((m) => m.phase === "POOL").length,
+    playoffMatches: matches.filter((m) => m.phase === "PLAYOFF").length,
+    mostInADay: mostMatchesInADay(matches),
+    duties: counts.length > 0 ? ([Math.min(...counts), Math.max(...counts)] as const) : null,
+    locked: matches.filter((m) => m.locked).length,
+    warnings: (schedule.schedule?.problems ?? []).filter((p) => p.severity === "WARNING"),
+  };
+};
 
 // ---------- What the tab shows ----------
 

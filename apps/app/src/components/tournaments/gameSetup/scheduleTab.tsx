@@ -14,6 +14,7 @@ import {
   daysProblem,
   generateSchedule,
   getSchedule,
+  publishBlocker,
   removeDay,
   setDayTime,
   type DivisionSummary,
@@ -33,6 +34,7 @@ import { formStyles } from "./formStyles";
 import { BarButton, ErrorLine, type SavedNotice } from "./parts";
 import { dayLabel } from "./scheduleGrid";
 import { Proposed } from "./scheduleProposed";
+import { PublishSheet } from "./schedulePublish";
 import { scheduleStyles as styles } from "./scheduleStyles";
 
 const copy = scheduleCopy;
@@ -282,29 +284,94 @@ const blockerOf = (division: DivisionSummary, options: ScheduleOptions) => {
   return dayProblem ? copy[dayProblem] : null;
 };
 
-function GenerateBar({
+// Generate (again), and once there's a draft, Publish (RALLY-217).
+function ActionBar({
   proposed,
   generate,
   generating,
   blocker,
+  publishBlocked,
+  onPublish,
+  published,
 }: {
   proposed: boolean;
   generate: () => Promise<void>;
   generating: boolean;
   blocker: string | null;
+  publishBlocked: boolean;
+  onPublish: () => void;
+  published: boolean;
 }) {
   return (
     <SafeAreaView edges={["bottom"]} style={formStyles.bar}>
       <BarButton
         label={proposed ? copy.generateAgain : copy.generate}
-        icon="sparkles"
+        icon={proposed ? undefined : "sparkles"}
+        kind={proposed ? "secondary" : "primary"}
         onPress={() => void generate()}
         busy={generating}
         disabled={!!blocker}
       />
+      {proposed && (
+        <BarButton
+          label={published ? copy.publishAgain : copy.publish}
+          onPress={onPublish}
+          disabled={publishBlocked}
+          wide
+        />
+      )}
     </SafeAreaView>
   );
 }
+
+// The bar and, when open, the publish sheet.
+function Actions({
+  id,
+  schedule,
+  proposed,
+  generation,
+  onPublished,
+}: {
+  id: string;
+  schedule: Schedule;
+  proposed: boolean;
+  generation: { generate: () => Promise<void>; generating: boolean; blocker: string | null };
+  onPublished: (schedule: Schedule) => void;
+}) {
+  const [publishing, setPublishing] = useState(false);
+  return (
+    <>
+      <ActionBar
+        proposed={proposed}
+        {...generation}
+        publishBlocked={!!publishBlocker(schedule)}
+        onPublish={() => setPublishing(true)}
+        published={!!schedule.published}
+      />
+      {publishing && (
+        <PublishSheet
+          id={id}
+          schedule={schedule}
+          onCancel={() => setPublishing(false)}
+          onPublished={(next) => {
+            setPublishing(false);
+            onPublished(next);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+// The line under the division: nothing yet, a draft, or what players see.
+const statusOf = (schedule: Schedule, proposed: boolean) => {
+  if (!proposed) return copy.nothingYet;
+  const { published } = schedule;
+  if (!published) return copy.draft;
+  return published.upToDate
+    ? copy.publishedUpToDate(published.version)
+    : copy.publishedBehind(published.version);
+};
 
 type Props = {
   id: string;
@@ -317,6 +384,52 @@ type Props = {
 // The Schedule tab (RALLY-83): what will be scheduled, the two options and
 // Generate; then the proposed schedule, one day at a time. Players can't see
 // it: editing (RALLY-216) and publishing (RALLY-217) come next.
+// The tab's content: the proposed schedule, then what will be scheduled and
+// the options, then why Generate or Publish is off, if it is.
+function Body({
+  id,
+  schedule,
+  division,
+  options,
+  setOptions,
+  header,
+  onChanged,
+}: {
+  id: string;
+  schedule: Schedule;
+  division: DivisionSummary;
+  options: ScheduleOptions;
+  setOptions: (options: ScheduleOptions) => void;
+  header: (detail: string) => ReactNode;
+  onChanged: (schedule: Schedule) => void;
+}) {
+  const proposed = !!schedule.schedule && division.ready;
+  const blocker = blockerOf(division, options);
+  const notReadyToPublish = publishBlocker(schedule);
+  return (
+    <>
+      {header(statusOf(schedule, proposed))}
+      {proposed && (
+        <Proposed id={id} schedule={schedule} division={division} onChanged={onChanged} />
+      )}
+      <ScopeCard
+        schedule={{ ...schedule, options }}
+        division={division}
+        setDays={(days) => setOptions({ ...options, days })}
+      />
+      <OptionsCard options={options} setOptions={setOptions} />
+      {[blocker, proposed && notReadyToPublish && copy.blockers[notReadyToPublish]].map(
+        (note) =>
+          note && (
+            <Text key={note} style={formStyles.note}>
+              {note}
+            </Text>
+          ),
+      )}
+    </>
+  );
+}
+
 export function ScheduleTab({ id, divisionId, header, saved }: Props) {
   const { scroll, toTop } = useScrollToTop();
   const { loaded, retry, options, setOptions, generate, generating, error, replace } = useSchedule(
@@ -339,24 +452,23 @@ export function ScheduleTab({ id, divisionId, header, saved }: Props) {
   return (
     <SafeAreaView edges={["top"]} style={pageStyles.screen}>
       <ScrollView ref={scroll} contentContainerStyle={pageStyles.content}>
-        {header(proposed ? copy.draft : copy.nothingYet)}
-        {proposed && (
-          <Proposed id={id} schedule={schedule} division={division} onChanged={replace} />
-        )}
-        <ScopeCard
-          schedule={{ ...schedule, options }}
+        <Body
+          id={id}
+          schedule={schedule}
           division={division}
-          setDays={(days) => setOptions({ ...options, days })}
+          options={options}
+          setOptions={setOptions}
+          header={header}
+          onChanged={replace}
         />
-        <OptionsCard options={options} setOptions={setOptions} />
-        {blocker && <Text style={formStyles.note}>{blocker}</Text>}
       </ScrollView>
       <ErrorLine error={error} />
-      <GenerateBar
+      <Actions
+        id={id}
+        schedule={schedule}
         proposed={proposed}
-        generate={generate}
-        generating={generating}
-        blocker={blocker}
+        generation={{ generate, generating, blocker }}
+        onPublished={(next) => (replace(next), saved.show(copy.publishedNotice))}
       />
       {saved.notice}
     </SafeAreaView>
