@@ -3,7 +3,7 @@
 
 import { router, type Href } from "expo-router";
 import { useRef, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { tournamentPaths } from "@/lib/organizer-tournaments";
 import { useSession } from "@/lib/session";
@@ -50,6 +50,15 @@ function PageBody({ page }: { page: TournamentPage }) {
       <DivisionsSection page={page} />
       {page.isOrganizer && <RegisteredTeams tournamentId={page.id} />}
       {page.isOrganizer && page.divisions.length > 0 && <GameSetupButton page={page} />}
+      {page.isOrganizer && page.divisions.length > 0 && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push(`/tournaments/${page.id}/day`)}
+          style={pageStyles.outlineButton}
+        >
+          <Text style={pageStyles.outlineButtonText}>Open tournament day</Text>
+        </Pressable>
+      )}
     </ScrollView>
   );
 }
