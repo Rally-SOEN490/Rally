@@ -37,6 +37,9 @@ export type AppOptions = {
   photos?: ProfilePhotoStorage;
   logger?: boolean;
   organizerApplications?: {
+    // False turns new applications off, because no email could go out (no
+    // Resend key and no EMAIL_DELIVERY=log). True when left out.
+    open?: boolean;
     // Who is emailed each application.
     reviewerEmails: string[];
     // The web app's address, for the review link.
@@ -52,11 +55,13 @@ const allowedMethods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
 // The app shows `message` to the user, so keep it short and never send
 // internal details (database errors name our tables). The log keeps the details.
+// 503 is a feature this server has turned off on purpose; its message says so.
 const sendError = (error: FastifyError, request: FastifyRequest, reply: FastifyReply) => {
   if (error.validation)
     return reply.code(400).send({ message: "Some of the details you sent aren't valid." });
   const statusCode = error.statusCode ?? 500;
-  if (statusCode < 500) return reply.code(statusCode).send({ message: error.message });
+  if (statusCode < 500 || statusCode === 503)
+    return reply.code(statusCode).send({ message: error.message });
   request.log.error(error);
   return reply.code(500).send({ message: "Something went wrong on our side. Please try again." });
 };
