@@ -11,7 +11,7 @@
     "start": "node src/server.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node ./node_modules/typescript-cli/bin/tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write --ignore-path ../../.prettierignore .",
     "format:check": "prettier --check --ignore-path ../../.prettierignore .",
@@ -41,7 +41,8 @@
     "globals": "17.15.0",
     "prettier": "3.10.2",
     "prisma": "7.10.1",
-    "typescript": "6.0.3",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "typescript-cli": "npm:typescript@7.0.2",
     "typescript-eslint": "8.74.0",
     "vitest": "5.1.2"
   }
