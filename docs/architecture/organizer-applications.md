@@ -13,6 +13,8 @@ This replaces the admin review list described in #157. The acceptance criteria o
 5. **Approving makes the player an organizer**, in the same transaction as the decision. An admin who applied stays an admin.
 6. **The player sees the answer in Settings.** There is no email to the applicant for now. After an approval, closing the sheet reloads their account, so organizer tools appear without restarting the app.
 
+When the server can't send or print emails (see [Email delivery](#email-delivery-outbox)), it doesn't take applications, and the sheet says requests are paused instead of showing the form.
+
 Applications expire 14 days after they are sent. An expired application can't be decided, and the player sees it as expired. A denied or expired player may apply again at once, starting from their previous text. Only one application per person can be pending at a time.
 
 ## Decisions and why
@@ -38,14 +40,33 @@ Applications expire 14 days after they are sent. An expired application can't be
 5. A failed attempt is retried after 1, 2, 4… minutes, at most an hour apart. After 8 attempts the email is marked failed.
 6. Once an email is sent or given up on, its **body is cleared**, so review links don't stay in the database.
 
-**Resend** is already part of the stack (`AGENTS.md`). It is called with `fetch`, so there's no new dependency. Without `RESEND_API_KEY`, emails are printed in the API log instead. A printed review link is enough to approve someone, so this is for local development only: with `NODE_ENV=production`, the API refuses to start without a key. Hosted servers must set `NODE_ENV=production`. Real sending needs a Resend key and an `EMAIL_FROM` address on a verified domain. Without `EMAIL_FROM`, Resend's test sender only delivers to the Resend account's own address.
+**Resend** is already part of the stack (`AGENTS.md`). It is called with `fetch`, so there's no new dependency. Real sending needs `RESEND_API_KEY` and an `EMAIL_FROM` address on a verified domain. Without `EMAIL_FROM`, Resend's test sender only delivers to the Resend account's own address.
+
+A printed review link is enough to approve someone, so it works like a password, and `AGENTS.md` forbids logging credentials. Printing emails in the log is therefore opt-in (RALLY-228, #314):
+
+| Settings                            | What the API does                                                                                             |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `RESEND_API_KEY`                    | Sends emails through Resend.                                                                                  |
+| `EMAIL_DELIVERY=log`, no key        | Prints emails in the API log instead. For a developer's own `.env` only.                                      |
+| Neither                             | Starts, but sends and prints nothing, and turns organizer applications off. The log says how to turn them on. |
+| Both                                | Refuses to start: it's unclear which one was meant.                                                           |
+| `NODE_ENV=production` without a key | Refuses to start, whether `EMAIL_DELIVERY=log` is set or not.                                                 |
+
+Without a key or the opt-in, the API starts with organizer applications turned off rather than refusing to start:
+
+- **Safe whatever `NODE_ENV` is.** A staging server that forgets `NODE_ENV=production` prints nothing, because nothing is printed unless asked for.
+- **The rest of Rally keeps working.** Developers who don't work on organizer applications don't need a key or a new setting, and pulling this change doesn't stop their API from starting.
+- **No link is created that nobody can receive.** `POST /organizer-applications` answers 503 before saving anything, so no review link exists to leak. Links sent earlier still work.
+- **Players are told.** `GET /organizer-applications/me` says whether applications are open, and the app shows "Requests are paused" instead of the form.
+
+Production still refuses to start without a key, so a production server can't end up with applications silently turned off.
 
 ## API
 
 | Request                                        | Who                   | What it does                                                                                                                                         |
 | ---------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /organizer-applications`                 | Logged-in player      | Sends an application. Returns 409 if one is already pending, or if the person is already an organizer.                                               |
-| `GET /organizer-applications/me`               | Logged in             | Returns `{ application }`, the person's latest application or `null`.                                                                                |
+| `POST /organizer-applications`                 | Logged-in player      | Sends an application. Returns 409 if one is already pending, or if the person is already an organizer, and 503 if applications are turned off.       |
+| `GET /organizer-applications/me`               | Logged in             | Returns `{ application, applicationsOpen }`: the person's latest application or `null`, and whether the server takes new ones.                       |
 | `POST /organizer-applications/review`          | Anyone with the token | Body `{ token }`. Shows the application and the applicant's display name.                                                                            |
 | `POST /organizer-applications/review/decision` | Anyone with the token | Body `{ token, decision: "approve" or "deny", reason? }`. Returns 409 if someone already decided, 410 if the link expired, 404 for an unknown token. |
 
