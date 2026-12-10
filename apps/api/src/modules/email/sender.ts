@@ -67,19 +67,30 @@ export const retryDelayMs = (attempts: number) => Math.min(2 ** (attempts - 1), 
 
 type SenderOptions = {
   outbox: EmailOutbox;
-  transport: EmailTransport;
+  // Null when emails are off: nothing is sent, but old emails are still given up on.
+  transport: EmailTransport | null;
+  // An email still unsent this long after it was queued is given up on and its
+  // body cleared, so a link in it isn't kept, or sent once it has expired.
+  maxAgeMs: number;
   now?: () => Date;
   // Told about each failed attempt. Gets the outbox ID, never the email itself.
   onError?: (id: string, error: unknown) => void;
 };
 
+const giveUpOnOldEmails = ({ outbox, maxAgeMs, now = () => new Date() }: SenderOptions) => {
+  const time = now();
+  return outbox.failUnsentBefore(
+    new Date(time.getTime() - maxAgeMs),
+    time,
+    "Not sent in time: any link in it has expired",
+  );
+};
+
 // Sends one batch of due emails. Returns how many it claimed.
-const deliverBatch = async ({
-  outbox,
-  transport,
-  now = () => new Date(),
-  onError = () => {},
-}: SenderOptions) => {
+const deliverBatch = async (
+  transport: EmailTransport,
+  { outbox, now = () => new Date(), onError = () => {} }: SenderOptions,
+) => {
   const emails = await outbox.claimDue(now(), batchSize);
   for (const email of emails) {
     try {
@@ -103,9 +114,10 @@ export const createEmailSender = (options: SenderOptions) => {
   let callsWhileRunning = false;
 
   return {
-    // Sends every email that is due. Safe to call often and from several places:
-    // a call made while a run is going on doesn't start a second one; the run
-    // goes round once more instead, so it also sends what was queued meanwhile.
+    // Gives up on emails that are too old, then sends every email that is due.
+    // Safe to call often and from several places: a call made while a run is
+    // going on doesn't start a second one; the run goes round once more
+    // instead, so it also sends what was queued meanwhile.
     deliverDue: () => {
       if (running) {
         callsWhileRunning = true;
@@ -113,9 +125,11 @@ export const createEmailSender = (options: SenderOptions) => {
       }
       running = (async () => {
         try {
+          const { transport } = options;
           do {
             callsWhileRunning = false;
-            while ((await deliverBatch(options)) === batchSize);
+            await giveUpOnOldEmails(options);
+            if (transport) while ((await deliverBatch(transport, options)) === batchSize);
           } while (callsWhileRunning);
         } finally {
           running = null;

@@ -15,6 +15,8 @@ import {
 import { testDb } from "./helpers.ts";
 
 const outbox = createEmailOutbox(testDb);
+// As long as a review link lasts.
+const maxAgeMs = 14 * 24 * 60 * 60 * 1000;
 const email = (n: number) => ({
   recipient: `reviewer${n}@rally.test`,
   subject: `Subject ${n}`,
@@ -44,7 +46,7 @@ const enqueueAt = async (count: number) => {
 test("sends a queued email once, then clears its body", async () => {
   await enqueueAt(1);
   const transport = vi.fn<EmailTransport>().mockResolvedValue();
-  const sender = createEmailSender({ outbox, transport, now });
+  const sender = createEmailSender({ outbox, transport, maxAgeMs, now });
 
   await sender.deliverDue();
   await sender.deliverDue();
@@ -65,7 +67,7 @@ test("tries a failed email again after a delay, keeping it until it is sent", as
     .mockRejectedValueOnce(new Error("Resend answered 503"))
     .mockResolvedValue();
   const onError = vi.fn();
-  const sender = createEmailSender({ outbox, transport, now, onError });
+  const sender = createEmailSender({ outbox, transport, maxAgeMs, now, onError });
 
   await sender.deliverDue();
   expect(await testDb.emailOutbox.findFirstOrThrow()).toMatchObject({
@@ -89,7 +91,7 @@ test("tries a failed email again after a delay, keeping it until it is sent", as
 test(`gives up after ${maxAttempts} attempts`, async () => {
   await enqueueAt(1);
   const transport = vi.fn<EmailTransport>().mockRejectedValue(new Error("Resend answered 422"));
-  const sender = createEmailSender({ outbox, transport, now });
+  const sender = createEmailSender({ outbox, transport, maxAgeMs, now });
 
   for (let attempt = 1; attempt <= maxAttempts + 2; attempt++) {
     await sender.deliverDue();
@@ -114,8 +116,8 @@ test("sends each email once when two senders run at the same time", async () => 
   };
 
   await Promise.all([
-    createEmailSender({ outbox, transport, now }).deliverDue(),
-    createEmailSender({ outbox, transport, now }).deliverDue(),
+    createEmailSender({ outbox, transport, maxAgeMs, now }).deliverDue(),
+    createEmailSender({ outbox, transport, maxAgeMs, now }).deliverDue(),
   ]);
 
   expect(sent).toHaveLength(25);
@@ -129,7 +131,7 @@ test("also sends what was queued while it was running", async () => {
     .fn<EmailTransport>()
     .mockImplementationOnce(() => new Promise((resolve) => (releaseFirst = resolve)))
     .mockResolvedValue();
-  const sender = createEmailSender({ outbox, transport, now });
+  const sender = createEmailSender({ outbox, transport, maxAgeMs, now });
 
   const firstRun = sender.deliverDue();
   await vi.waitFor(() => expect(transport).toHaveBeenCalledOnce());
@@ -141,6 +143,57 @@ test("also sends what was queued while it was running", async () => {
 
   expect(transport).toHaveBeenCalledTimes(2);
   expect(await testDb.emailOutbox.count({ where: { sentAt: null } })).toBe(0);
+});
+
+// Moves email n's creation back, as if it had waited in the queue that long.
+const queuedAgo = (n: number, ms: number) =>
+  testDb.emailOutbox.updateMany({
+    where: { recipient: email(n).recipient },
+    data: { createdAt: new Date(time.getTime() - ms) },
+  });
+const findEmail = (n: number) =>
+  testDb.emailOutbox.findFirstOrThrow({ where: { recipient: email(n).recipient } });
+
+test("gives up on emails older than a review link even when emails are off", async () => {
+  await enqueueAt(2);
+  await queuedAgo(0, maxAgeMs + 60_000);
+  await queuedAgo(1, maxAgeMs - 60_000);
+
+  await createEmailSender({ outbox, transport: null, maxAgeMs, now }).deliverDue();
+
+  expect(await findEmail(0)).toMatchObject({
+    sentAt: null,
+    failedAt: time,
+    body: null,
+    lastError: "Not sent in time: any link in it has expired",
+  });
+  expect(await findEmail(1)).toMatchObject({ sentAt: null, failedAt: null, body: "Body 1" });
+});
+
+test("never sends an email older than a review link once emails are on again", async () => {
+  await enqueueAt(2);
+  await queuedAgo(0, maxAgeMs + 60_000);
+  const transport = vi.fn<EmailTransport>().mockResolvedValue();
+
+  await createEmailSender({ outbox, transport, maxAgeMs, now }).deliverDue();
+
+  expect(transport).toHaveBeenCalledOnce();
+  expect(transport.mock.calls[0][0]).toMatchObject(email(1));
+  expect(await findEmail(0)).toMatchObject({ sentAt: null, failedAt: time, body: null });
+});
+
+test("leaves an old email alone while a sender is working on it", async () => {
+  await enqueueAt(1);
+  await queuedAgo(0, maxAgeMs + 60_000);
+  await testDb.emailOutbox.updateMany({ data: { lockedUntil: new Date(time.getTime() + 60_000) } });
+  const sender = createEmailSender({ outbox, transport: null, maxAgeMs, now });
+
+  await sender.deliverDue();
+  expect(await findEmail(0)).toMatchObject({ failedAt: null, body: "Body 0" });
+
+  later(120_000);
+  await sender.deliverDue();
+  expect(await findEmail(0)).toMatchObject({ failedAt: time, body: null, lockedUntil: null });
 });
 
 test("never sees emails from a transaction that was rolled back", async () => {

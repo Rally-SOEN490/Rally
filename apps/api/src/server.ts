@@ -10,6 +10,7 @@ import { loadConfig } from "./config.ts";
 import { connectDatabase } from "./db.ts";
 import { createEmailOutbox } from "./modules/email/outbox.ts";
 import { createEmailSender, emailTransport } from "./modules/email/sender.ts";
+import { reviewLinkLifetimeMs } from "./modules/organizer-applications/review-link.ts";
 import { createProfilePhotoStorage } from "./modules/users/photo-storage.ts";
 
 const config = loadConfig(process.env);
@@ -19,15 +20,16 @@ const photos = config.r2 ? createProfilePhotoStorage(config.r2) : undefined;
 // Without a Resend key or EMAIL_DELIVERY=log there is no transport: nothing is
 // sent or printed, and organizer applications are turned off below.
 const transport = emailTransport(config.email, console.log);
-const emails =
-  transport &&
-  createEmailSender({
-    outbox: createEmailOutbox(db),
-    transport,
-    onError: (id, error) => app.log.warn({ emailId: id, err: error }, "Email not sent; will retry"),
-  });
+const emails = createEmailSender({
+  outbox: createEmailOutbox(db),
+  transport,
+  // Even with no transport, emails older than a review link are given up on,
+  // so their links are cleared and never sent after they expire.
+  maxAgeMs: reviewLinkLifetimeMs,
+  onError: (id, error) => app.log.warn({ emailId: id, err: error }, "Email not sent; will retry"),
+});
 const deliverEmails = () =>
-  void emails?.deliverDue().catch((error) => app.log.error(error, "Email sender failed"));
+  void emails.deliverDue().catch((error) => app.log.error(error, "Email sender failed"));
 
 const app = await buildApp({
   db,
@@ -36,7 +38,7 @@ const app = await buildApp({
   photos,
   logger: true,
   organizerApplications: {
-    open: emails !== null,
+    open: transport !== null,
     reviewerEmails: config.organizerReviewerEmails,
     appUrl: config.appUrl,
     onEmailsQueued: deliverEmails,
@@ -54,13 +56,14 @@ if (config.email.delivery === "off")
     "Organizer applications are turned off: no email can go out. Set RESEND_API_KEY to send emails, or EMAIL_DELIVERY=log in your own .env to print them here.",
   );
 
-// Retries emails that failed and sends any left over from before a restart.
-const emailTimer = emails && setInterval(deliverEmails, 30_000);
+// Retries emails that failed, sends any left over from before a restart, and
+// gives up on old ones.
+const emailTimer = setInterval(deliverEmails, 30_000);
 deliverEmails();
 
 app.addHook("onClose", async () => {
-  if (emailTimer) clearInterval(emailTimer);
-  await emails?.deliverDue().catch(() => undefined);
+  clearInterval(emailTimer);
+  await emails.deliverDue().catch(() => undefined);
   await db.$disconnect();
 });
 
