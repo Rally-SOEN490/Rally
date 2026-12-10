@@ -84,7 +84,9 @@ function teamsByDivision(input: ScheduleInput): Map<string, string[]> {
   for (const match of input.matches)
     for (const team of match.teamIds)
       teams.set(match.divisionId, (teams.get(match.divisionId) ?? new Set()).add(team));
-  return new Map([...teams].map(([division, set]) => [division, [...set].sort()]));
+  return new Map(
+    [...teams].map(([division, set]) => [division, [...set].sort((a, b) => a.localeCompare(b))]),
+  );
 }
 
 // What the scheduler knows so far. Times are minutes from the first day's start.

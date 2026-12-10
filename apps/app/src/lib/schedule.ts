@@ -116,7 +116,9 @@ export type GridRow = { startsAt: string; courts: (ScheduledMatch | null)[] };
 // of other divisions are in it too, since they take the same courts.
 export const dayGrid = (matches: ScheduledMatch[], date: string, courts: number): GridRow[] => {
   const placed = matches.filter((match) => match.startsAt && dateOf(match.startsAt) === date);
-  const times = [...new Set(placed.map((match) => match.startsAt!))].sort();
+  const times = [...new Set(placed.map((match) => match.startsAt!))].sort((a, b) =>
+    a.localeCompare(b),
+  );
   return times.map((startsAt) => ({
     startsAt,
     courts: Array.from(
@@ -132,8 +134,8 @@ export const dayGrid = (matches: ScheduledMatch[], date: string, courts: number)
 export const span = (matches: ScheduledMatch[]) => {
   const placed = matches.filter((match) => match.startsAt && match.endsAt);
   if (placed.length === 0) return null;
-  const starts = placed.map((match) => match.startsAt!).sort();
-  const ends = placed.map((match) => match.endsAt!).sort();
+  const starts = placed.map((match) => match.startsAt!).sort((a, b) => a.localeCompare(b));
+  const ends = placed.map((match) => match.endsAt!).sort((a, b) => a.localeCompare(b));
   return { startsAt: starts[0], endsAt: ends[ends.length - 1] };
 };
 
