@@ -81,6 +81,13 @@ const toReviewResponse = ({ user, ...application }: ApplicationWithApplicant): R
 const httpError = (statusCode: number, message: string) =>
   Object.assign(new Error(message), { statusCode });
 
+// app.ts hides the message of a server error unless it is marked `expose`.
+const applicationsTurnedOff = () =>
+  Object.assign(
+    httpError(503, "Rally isn't taking organizer requests right now. Try again later."),
+    { expose: true },
+  );
+
 const isUniqueViolation = (error: unknown) =>
   typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
 
@@ -108,8 +115,7 @@ const apply = async (
   firebaseUid: string,
   form: { description: string; link?: string | null },
 ) => {
-  if (!deps.open)
-    throw httpError(503, "Rally isn't taking organizer requests right now. Try again later.");
+  if (!deps.open) throw applicationsTurnedOff();
   const applicant = await findApplicant(deps, firebaseUid);
   if (applicant.role !== "PLAYER") throw httpError(409, "You're already an organizer.");
 
