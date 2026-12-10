@@ -343,7 +343,9 @@ describe("several divisions and pool formats", () => {
     expect(schedule.matches).toHaveLength(1);
     expect(schedule.matches[0].phase).toBe("POOL");
   });
+});
 
+describe("pool formats and big pools", () => {
   test("a cross-pool division waits until its matches can be built", async () => {
     const saved = await savePools({
       format: "CROSS_POOL",
