@@ -83,6 +83,19 @@ it("applies multiple filters with text search and removes individual chips", asy
   expect(screen.getByDisplayValue("ZOE")).toBeOnTheScreen();
 });
 
+it("highlights the chips that match the applied filters, positions included", async () => {
+  await showPlayers();
+  expect(screen.queryByLabelText(/matches your filters/)).not.toBeOnTheScreen();
+  await open();
+  await userEvent.press(screen.getByRole("checkbox", { name: "Beach" }));
+  await userEvent.press(screen.getByRole("checkbox", { name: "Setter" }));
+  await apply();
+
+  expect(screen.getByLabelText("Beach 2s, matches your filters")).toBeOnTheScreen();
+  expect(screen.getByLabelText("Setter, matches your filters")).toBeOnTheScreen();
+  expect(screen.getByLabelText("Co-ed")).toBeOnTheScreen();
+});
+
 it("shows the catalog label for Power and filters by it", async () => {
   await showPlayers();
   expect(screen.getByText(/Power/)).toBeOnTheScreen();

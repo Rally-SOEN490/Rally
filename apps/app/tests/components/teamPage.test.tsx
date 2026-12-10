@@ -2,6 +2,7 @@
 // AI contribution: 50% or more AI-generated
 
 import { fireEvent, render, screen, userEvent } from "@testing-library/react-native";
+import { router } from "expo-router";
 import type { User } from "firebase/auth";
 import { TeamPageScreen } from "@/components/tournaments/teams/teamPageScreen";
 import { ApiError, type RallyUser } from "@/lib/api";
@@ -126,6 +127,36 @@ it("marks the viewer in the roster and hides Ask to join from its players", asyn
   expect(screen.getByText("Sam K. (you)")).toBeOnTheScreen();
   expect(screen.getByText("2 players · You're on this team")).toBeOnTheScreen();
   expect(screen.queryByRole("button", { name: "Ask to join" })).not.toBeOnTheScreen();
+});
+
+it("opens a teammate's profile from the roster", async () => {
+  await show(forPlayer);
+
+  await userEvent.press(screen.getByText("Alex D."));
+
+  expect(router.push).toHaveBeenLastCalledWith("/players/alex");
+});
+
+it("opens the viewer's own, editable profile from their name in the roster", async () => {
+  signedInAs("sam");
+  await show({
+    ...forPlayer,
+    viewer: { ...forPlayer.viewer, isMember: true, onATeamHere: true, canAskToJoin: false },
+  });
+
+  await userEvent.press(screen.getByText("Sam K. (you)"));
+
+  expect(router.push).toHaveBeenLastCalledWith("/profile");
+});
+
+it("lets the captain open a requester's profile without answering the request", async () => {
+  signedInAs("alex");
+  await show(forCaptain);
+
+  await userEvent.press(screen.getByText("Chloé M."));
+
+  expect(router.push).toHaveBeenLastCalledWith("/players/chloe");
+  expect(answerJoinRequest).not.toHaveBeenCalled();
 });
 
 it("doesn't offer to try again for a team that doesn't exist", async () => {

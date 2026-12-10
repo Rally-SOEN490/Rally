@@ -13,6 +13,8 @@ import { searchCopy as copy } from "@/translations/search.en";
 export type PlayerCardData = Pick<RallyPlayer, "id" | "displayName" | "lookingForTeam"> & {
   positions?: readonly string[];
   formats?: readonly string[];
+  clubs?: readonly string[];
+  other?: readonly string[];
   stats?: {
     matches?: number | null;
     wins?: number | null;
@@ -25,8 +27,8 @@ type Props = {
   fonts?: SearchFonts;
   onViewProfile?: (id: string) => void;
   onMessage?: (id: string) => void;
-  // Only highlight a supplied active preference; the directory has no active filters yet.
-  highlightedFormat?: string;
+  // Labels of the interests the applied filters match. They come first, highlighted.
+  highlighted?: readonly string[];
 };
 const metrics = [
   {
@@ -111,9 +113,33 @@ function PlayerMetrics({ player, fonts = {} }: Props) {
   );
 }
 
+// The player's name, which opens their profile when the card can.
+function PlayerName({ player, fonts = {}, onViewProfile }: Props) {
+  const name = player.displayName.trim() || copy.player;
+  const text = (
+    <Text
+      style={[styles.name, { fontFamily: fonts.semibold }]}
+      numberOfLines={1}
+      accessibilityLabel={name}
+    >
+      {name}
+    </Text>
+  );
+  if (!onViewProfile) return text;
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={name}
+      accessibilityHint={copy.profileLinkHint(name)}
+      onPress={() => onViewProfile(player.id)}
+    >
+      {text}
+    </Pressable>
+  );
+}
+
 function PlayerHeader(props: Props) {
   const { player, fonts = {} } = props;
-  const name = player.displayName.trim() || copy.player;
   return (
     <View style={styles.header}>
       <View style={styles.avatar} accessible={false}>
@@ -122,49 +148,49 @@ function PlayerHeader(props: Props) {
         </Text>
       </View>
       <View style={styles.identity}>
-        <Text
-          style={[styles.name, { fontFamily: fonts.semibold }]}
-          numberOfLines={1}
-          accessibilityLabel={name}
-        >
-          {name}
-        </Text>
+        <PlayerName {...props} />
         <PlayerMetrics {...props} />
       </View>
     </View>
   );
 }
 
-function getInterests({ player, highlightedFormat }: Props): Interest[] {
-  const formats = [...new Set(player.formats?.map((label) => label.trim()).filter(Boolean))];
-  const positions = [...new Set(player.positions?.map((label) => label.trim()).filter(Boolean))];
-  const first = formats[0];
+const uniqueLabels = (labels?: readonly string[]) => [
+  ...new Set(labels?.map((label) => label.trim()).filter(Boolean)),
+];
+
+// Every interest as a chip: a format, the positions, the other formats, then
+// other interests and clubs, so a position shows even with several formats.
+// The ones the filters match move to the front, highlighted.
+function getInterests({ player, highlighted = [] }: Props): Interest[] {
+  const [first, ...otherFormats] = uniqueLabels(player.formats);
+  const chips = [
+    ...(first ? [{ label: first, kind: "format" as const }] : []),
+    ...uniqueLabels(player.positions).map((label) => ({ label, kind: "position" as const })),
+    ...otherFormats.map((label) => ({ label, kind: "format" as const })),
+    ...uniqueLabels(player.other).map((label) => ({ label, kind: "category" as const })),
+    ...uniqueLabels(player.clubs).map((label) => ({ label, kind: "category" as const })),
+  ].map((chip) => ({ ...chip, selected: highlighted.includes(chip.label) }));
   return [
-    ...(first
-      ? [
-          {
-            label: first,
-            kind: "format" as const,
-            selected: first === highlightedFormat,
-          },
-        ]
-      : []),
-    ...positions.map((label) => ({ label, kind: "position" as const })),
-    ...formats.slice(1).map((label) => ({ label, kind: "category" as const })),
+    ...chips.filter(({ selected }) => selected),
+    ...chips.filter(({ selected }) => !selected),
   ];
 }
 
 function InterestChip({ interest, fonts }: { interest: Interest; fonts: SearchFonts }) {
   const dot = dots[interest.kind];
   return (
-    <View style={[styles.chip, styles[interest.kind], interest.selected && styles.selectedChip]}>
-      {interest.selected && (
-        <Image
-          source={require("@/assets/images/player-card/selected-interest.svg")}
-          style={styles.selectedBackground}
-          contentFit="contain"
-        />
-      )}
+    <View
+      style={[
+        styles.chip,
+        interest.kind === "position" && styles.position,
+        interest.selected && styles.selectedChip,
+      ]}
+      accessible
+      accessibilityLabel={
+        interest.selected ? copy.matchingInterest(interest.label) : interest.label
+      }
+    >
       <Image
         source={dot.source}
         style={{ width: dot.width, height: dot.height }}

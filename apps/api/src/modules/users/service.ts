@@ -58,7 +58,24 @@ export type UserDirectoryResponse = Pick<
   "id" | "displayName" | "interests" | "lookingForTeam" | "createdAt" | "badges"
 >;
 
+// Another player's profile (GET /users/:id): what any logged-in player may see.
+export type PlayerProfileResponse = Pick<
+  UserResponse,
+  | "id"
+  | "displayName"
+  | "profilePhotoUrl"
+  | "thoughtText"
+  | "lookingForTeam"
+  | "instagramUrl"
+  | "facebookUrl"
+  | "interests"
+> & {
+  shownBadges: UserResponse["badges"];
+};
+
 type UserWithBadges = NonNullable<Awaited<ReturnType<UserRepository["findByFirebaseUid"]>>>;
+
+const maxShownBadges = 4;
 
 // Turns one of the user's badges into what the API sends back.
 const toBadgeResponse = ({
@@ -145,12 +162,46 @@ const toDirectoryResponse = async (user: UserWithBadges): Promise<UserDirectoryR
   };
 };
 
+// The awards a player shows on their profile, in badge order: the ones they
+// chose, or their top four when they haven't chosen any they still have. This
+// matches what they see on their own profile.
+const shownBadgesOf = (badges: UserResponse["badges"], shownBadgeKeys: string[]) => {
+  const chosen = badges.filter(({ key }) => shownBadgeKeys.includes(key));
+  return (chosen.length > 0 ? chosen : badges).slice(0, maxShownBadges);
+};
+
+// Lists each field on purpose, so a field added to users later stays private
+// until someone decides other players may see it.
+const toPlayerProfileResponse = async (
+  user: UserWithBadges,
+  photos?: ProfilePhotoStorage,
+): Promise<PlayerProfileResponse> => {
+  const response = await toResponse(user, photos);
+  return {
+    id: response.id,
+    displayName: response.displayName,
+    profilePhotoUrl: response.profilePhotoUrl,
+    thoughtText: response.thoughtText,
+    lookingForTeam: response.lookingForTeam,
+    instagramUrl: response.instagramUrl,
+    facebookUrl: response.facebookUrl,
+    interests: response.interests,
+    shownBadges: shownBadgesOf(response.badges, response.shownBadgeKeys),
+  };
+};
+
 type UserServiceDependencies = { users: UserRepository; photos?: ProfilePhotoStorage };
 
 // Reads the user fresh from the database and converts them for the API.
 const findResponse = async ({ users, photos }: UserServiceDependencies, firebaseUid: string) => {
   const user = await users.findByFirebaseUid(firebaseUid);
   return user ? toResponse(user, photos) : null;
+};
+
+// Another player's profile, or null when there's no such player.
+const findProfile = async ({ users, photos }: UserServiceDependencies, id: string) => {
+  const user = await users.findById(id);
+  return user ? toPlayerProfileResponse(user, photos) : null;
 };
 
 const requirePhotos = (photos?: ProfilePhotoStorage) => {
@@ -181,6 +232,8 @@ export const createUserService = (
       ),
 
     getCurrent: (firebaseUid: string) => findResponse(dependencies, firebaseUid),
+
+    getProfile: (id: string) => findProfile(dependencies, id),
 
     uploadPhoto: async (firebaseUid: string, body: Buffer) => {
       const storage = requirePhotos(photos);

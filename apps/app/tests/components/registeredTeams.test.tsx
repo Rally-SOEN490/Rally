@@ -5,7 +5,7 @@ import { render, screen, userEvent } from "@testing-library/react-native";
 import { router } from "expo-router";
 import type { User } from "firebase/auth";
 import { RegisteredTeamsScreen } from "@/components/tournaments/teams/registeredTeamsScreen";
-import { ApiError } from "@/lib/api";
+import { ApiError, type RallyUser } from "@/lib/api";
 import { getRegisteredTeams, type TeamList, type TeamListDivision } from "@/lib/tournaments";
 import { useSession } from "@/lib/session";
 import { fakeSession } from "../fake-session";
@@ -143,6 +143,26 @@ it("opens a team's page", async () => {
   await userEvent.press(screen.getByText("Net Profits"));
 
   expect(router.push).toHaveBeenCalledWith("/tournaments/t1/teams/team2");
+});
+
+it("opens a player's profile from their chip, not the team's page", async () => {
+  await show(list({}));
+
+  await userEvent.press(screen.getByText("Léa R."));
+
+  expect(router.push).toHaveBeenCalledTimes(1);
+  expect(router.push).toHaveBeenCalledWith("/players/u2");
+});
+
+it("opens the viewer's own profile from their chip", async () => {
+  jest
+    .mocked(useSession)
+    .mockReturnValue(fakeSession({ user: {} as User, account: { id: "u3" } as RallyUser }));
+  await show(list({}));
+
+  await userEvent.press(screen.getByText("Alex D."));
+
+  expect(router.push).toHaveBeenCalledWith("/profile");
 });
 
 it("says so when the tournament has no divisions", async () => {
