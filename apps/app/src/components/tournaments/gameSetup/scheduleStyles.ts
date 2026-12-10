@@ -101,6 +101,9 @@ export const scheduleStyles = StyleSheet.create({
   problemHint: { fontSize: 13, color: MUTED, marginTop: 6 },
   okText: { fontSize: 14, color: SOFT_GREEN_TEXT },
   // ---------- Editing ----------
+  // A field in a bottom sheet: its own height, unlike formStyles.field, which
+  // shares a row's width.
+  sheetField: { gap: 6 },
   toolHint: { fontSize: 13, color: MUTED },
   cellDragging: { opacity: 0.4 },
   cellOver: { borderWidth: 2, borderColor: GREEN, borderStyle: "solid" },

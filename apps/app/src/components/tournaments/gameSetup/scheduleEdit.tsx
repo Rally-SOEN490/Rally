@@ -43,7 +43,7 @@ function Choice<T extends string | number>({
   onSelect: (option: T) => void;
 }) {
   return (
-    <View style={formStyles.field}>
+    <View style={styles.sheetField}>
       <Text style={formStyles.label}>{label}</Text>
       <View style={setupStyles.segmented} accessibilityRole="radiogroup">
         {options.map((option) => {
@@ -165,7 +165,7 @@ function TargetFields({
         text={(d) => dayTitle(d)}
         onSelect={(d) => setTarget({ ...target, startsAt: `${d}T${time}` })}
       />
-      <View style={formStyles.field}>
+      <View style={styles.sheetField}>
         <Text style={formStyles.label}>{copy.startTime}</Text>
         <DateTimeField
           mode="time"

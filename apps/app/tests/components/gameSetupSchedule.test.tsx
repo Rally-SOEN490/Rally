@@ -372,9 +372,9 @@ it("places a match that didn't fit", async () => {
   jest.mocked(getSchedule).mockResolvedValue(schedule);
   jest.mocked(previewChange).mockResolvedValue({ newProblems: [] });
   await render(<GameSetupScreen id="t1" divisionId="d1" initialTab="schedule" />);
-  await userEvent.press(await screen.findByRole("button", { name: "Place F" }));
+  await userEvent.press(await screen.findByRole("button", { name: "Place the final" }));
 
-  expect(screen.getByRole("header", { name: "Move F" })).toBeOnTheScreen();
+  expect(screen.getByRole("header", { name: "Move the final" })).toBeOnTheScreen();
   expect(screen.getByText("NOT SCHEDULED · 1")).toBeOnTheScreen();
   // It goes to the first day's start on court 1 unless the organizer picks.
   expect(previewChange).toHaveBeenCalledWith({}, "t1", {

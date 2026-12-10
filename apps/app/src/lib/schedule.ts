@@ -240,11 +240,15 @@ export const daysProblem = (days: ScheduleDay[]): DaysProblem | null => {
 
 type Names = Map<string, string>;
 
-// "Net Profits – Block Party", or "QF1" before the playoff teams are known.
+// Playoff matches whose teams aren't known yet, in words.
+const PLAYOFF_NAMES: Record<string, string> = { F: "the final", "3RD": "the 3rd place game" };
+
+// "Net Profits – Block Party", or "QF1" and "the final" before the playoff
+// teams are known.
 export const matchLabel = (match: ScheduledMatch, names: Names) =>
   match.teamIds.length === 2
     ? `${names.get(match.teamIds[0]) ?? "?"} – ${names.get(match.teamIds[1]) ?? "?"}`
-    : (match.code ?? "");
+    : (PLAYOFF_NAMES[match.code ?? ""] ?? match.code ?? "");
 
 export type ProblemWords = {
   team: string;
