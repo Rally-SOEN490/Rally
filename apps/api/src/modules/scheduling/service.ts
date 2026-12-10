@@ -27,7 +27,9 @@ export type Tournaments = {
 export type Setups = {
   byDivision: (
     divisionIds: string[],
-  ) => Promise<(DivisionSetup & { teams: { id: string; name: string }[] })[]>;
+  ) => Promise<
+    (DivisionSetup & { teams: { id: string; name: string }[]; poolFormat: PoolFormat })[]
+  >;
 };
 
 type Deps = {
