@@ -5,6 +5,7 @@ import { afterAll, beforeEach, expect, test, vi } from "vitest";
 import { createEmailOutbox, type QueuedEmail } from "../src/modules/email/outbox.ts";
 import {
   createEmailSender,
+  emailTransport,
   logTransport,
   maxAttempts,
   resendTransport,
@@ -187,6 +188,32 @@ test("throws when Resend refuses the email, without the key in the message", asy
   await expect(resendTransport("re_test_key", "Rally <a@b.c>", fetchImpl)(queued)).rejects.toThrow(
     /^Resend answered 422$/,
   );
+});
+
+test("emailTransport prints only when EMAIL_DELIVERY=log was chosen", async () => {
+  const print = vi.fn();
+
+  expect(emailTransport({ delivery: "off" }, print)).toBeNull();
+  await emailTransport({ delivery: "log" }, print)!(queued);
+
+  expect(print).toHaveBeenCalledOnce();
+  expect(print.mock.calls[0][0]).toContain("Body 0");
+});
+
+test("emailTransport sends through Resend when a key is set", async () => {
+  const print = vi.fn();
+  const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response("{}", { status: 200 }));
+  vi.stubGlobal("fetch", fetchImpl);
+
+  try {
+    const settings = { delivery: "resend", resendApiKey: "re_key", from: "Rally <a@b.c>" } as const;
+    await emailTransport(settings, print)!(queued);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+
+  expect(fetchImpl).toHaveBeenCalledOnce();
+  expect(print).not.toHaveBeenCalled();
 });
 
 test("logTransport prints the email instead of sending it", async () => {

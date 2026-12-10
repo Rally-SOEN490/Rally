@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Rally. All rights reserved.
 // AI contribution: 50% or more AI-generated
 
+import type { Config } from "../../config.ts";
 import type { EmailOutbox, QueuedEmail } from "./outbox.ts";
 
 // Sends one email. Throws if it wasn't accepted, so the sender tries again later.
@@ -30,15 +31,15 @@ export const resendTransport =
     if (!response.ok) throw new Error(`Resend answered ${response.status}`);
   };
 
-// For local development without a Resend key: prints the email instead. The
-// email can contain a review link, so loadConfig refuses to start a production
-// server (NODE_ENV=production) without a key, and this never runs there.
+// For local development, only when the developer sets EMAIL_DELIVERY=log: prints
+// the email instead. The email can contain a review link, so nothing is printed
+// without that opt-in (see loadConfig), and production refuses it.
 export const logTransport =
   (print: (text: string) => void): EmailTransport =>
   async (email) =>
     print(
       [
-        "─── Email not sent (RESEND_API_KEY is not set) ───",
+        "────── Email not sent (EMAIL_DELIVERY=log) ───────",
         `To: ${email.recipient}`,
         `Subject: ${email.subject}`,
         "",
@@ -46,6 +47,17 @@ export const logTransport =
         "──────────────────────────────────────────────────",
       ].join("\n"),
     );
+
+// The transport for the configured delivery, or null when emails are off: then
+// nothing is sent or printed, and organizer applications are turned off.
+export const emailTransport = (
+  settings: Config["email"],
+  print: (text: string) => void,
+): EmailTransport | null => {
+  if (settings.delivery === "resend") return resendTransport(settings.resendApiKey, settings.from);
+  if (settings.delivery === "log") return logTransport(print);
+  return null;
+};
 
 const batchSize = 10;
 export const maxAttempts = 8;
