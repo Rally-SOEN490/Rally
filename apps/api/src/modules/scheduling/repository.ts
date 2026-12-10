@@ -2,6 +2,7 @@
 // AI contribution: 50% or more AI-generated
 
 import type { Database } from "../../db.ts";
+import type { DraftSlot } from "./edit.ts";
 import type { TournamentDay } from "./generate.ts";
 
 export type DraftOptions = { teamReferees: boolean; maxMatchesPerDay: number | null };
@@ -18,6 +19,9 @@ export type SlotToSave = {
 
 // The schedule tables (RALLY-83). Only this module reads or writes them.
 export const createScheduleRepository = (db: Database) => ({
+  updateDraftSlots: (scheduleId: string, slots: DraftSlot[]) =>
+    updateDraftSlots(db, scheduleId, slots),
+
   findDraft: (tournamentId: string) =>
     db.schedule.findUnique({
       where: { tournamentId_status: { tournamentId, status: "DRAFT" } },
@@ -52,5 +56,22 @@ export const createScheduleRepository = (db: Database) => ({
       });
     }),
 });
+
+// Saves an edited draft's slots: only the ones that changed (RALLY-216).
+export const updateDraftSlots = (db: Database, scheduleId: string, slots: DraftSlot[]) =>
+  db.$transaction(async (transaction) => {
+    for (const slot of slots)
+      await transaction.scheduleSlot.update({
+        where: { scheduleId_matchKey: { scheduleId, matchKey: slot.matchKey } },
+        data: {
+          court: slot.court,
+          startsAt: slot.startsAt,
+          endsAt: slot.endsAt,
+          refereeTeamId: slot.refereeTeamId,
+          locked: slot.locked,
+          unscheduledReason: slot.unscheduledReason,
+        },
+      });
+  });
 
 export type ScheduleRepository = ReturnType<typeof createScheduleRepository>;

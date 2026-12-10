@@ -219,7 +219,13 @@ describe("checking order and rest", () => {
   test("too little rest is only a warning", () => {
     const problems = scheduleProblems(input, [slot("a", 1, 0), slot("b", 2, 65)]);
     expect(problems).toEqual([
-      { severity: "WARNING", matchIds: ["a", "b"], message: "A team rests less than 10 minutes." },
+      {
+        severity: "WARNING",
+        code: "SHORT_REST",
+        matchIds: ["a", "b"],
+        teamIds: expect.any(Array),
+        message: "A team rests less than 10 minutes.",
+      },
     ]);
     expect(canPublish(problems)).toBe(true);
   });
@@ -297,7 +303,9 @@ describe("checking the daily limit", () => {
     expect(scheduleProblems({ ...input, matches }, slots)).toEqual([
       {
         severity: "WARNING",
+        code: "OVER_DAILY_LIMIT",
         matchIds: ["a", "b", "c"],
+        teamIds: ["X"],
         message: "A team plays more than 2 matches in one day.",
       },
     ]);

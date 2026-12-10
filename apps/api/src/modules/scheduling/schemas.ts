@@ -34,3 +34,19 @@ export const generateBody = exactly({
     items: exactly({ startsAt: montrealTime, endsAt: montrealTime }),
   },
 });
+
+// One change to the draft (RALLY-216). With preview, nothing is saved: the
+// answer says which problems the change would bring.
+export const changeBody = exactly({
+  preview: { type: "boolean" },
+  change: {
+    oneOf: [
+      exactly({
+        kind: { const: "MOVE" },
+        matchKey: { type: "string", minLength: 1, maxLength: 200 },
+        court: { type: "integer", minimum: 1, maximum: 100 },
+        startsAt: montrealTime,
+      }),
+    ],
+  },
+});

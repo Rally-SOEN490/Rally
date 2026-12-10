@@ -7,9 +7,24 @@
 
 import type { ScheduleInput, ScheduleSlot } from "./generate.ts";
 
+export type ProblemCode =
+  | "NO_SUCH_COURT"
+  | "OUTSIDE_DAYS"
+  | "REFEREES_OWN_MATCH"
+  | "BEFORE_PREREQUISITE"
+  | "COURT_DOUBLE_BOOKED"
+  | "TEAM_PLAYS_TWICE"
+  | "SHORT_REST"
+  | "REFEREES_TWICE"
+  | "PLAYS_AND_REFEREES"
+  | "OVER_DAILY_LIMIT";
+
+// `teamIds` are the teams the problem is about, so the app can name them.
 export type ScheduleProblem = {
   severity: "ERROR" | "WARNING";
+  code: ProblemCode;
   matchIds: string[];
+  teamIds: string[];
   message: string;
 };
 
@@ -18,11 +33,12 @@ const overlaps = (a: ScheduleSlot, b: ScheduleSlot) =>
 
 const minutesBetween = (from: Date, to: Date) => (to.getTime() - from.getTime()) / 60_000;
 
-const error = (matchIds: string[], message: string): ScheduleProblem => ({
-  severity: "ERROR",
-  matchIds,
-  message,
-});
+const error = (
+  code: ProblemCode,
+  matchIds: string[],
+  message: string,
+  teamIds: string[] = [],
+): ScheduleProblem => ({ severity: "ERROR", code, matchIds, teamIds, message });
 
 // Problems with one match on its own: its court, its times, what it waits for.
 function slotProblems(
@@ -32,13 +48,19 @@ function slotProblems(
 ): ScheduleProblem[] {
   const problems: ScheduleProblem[] = [];
   if (slot.court < 1 || slot.court > input.courts)
-    problems.push(error([slot.matchId], `Court ${slot.court} doesn't exist.`));
+    problems.push(error("NO_SUCH_COURT", [slot.matchId], `Court ${slot.court} doesn't exist.`));
   if (!input.days.some((day) => day.startsAt <= slot.startsAt && slot.endsAt <= day.endsAt))
-    problems.push(error([slot.matchId], "The match is outside the tournament's times."));
+    problems.push(
+      error("OUTSIDE_DAYS", [slot.matchId], "The match is outside the tournament's times."),
+    );
 
   const match = input.matches.find((m) => m.id === slot.matchId);
   if (slot.refereeTeamId !== null && match?.teamIds.includes(slot.refereeTeamId))
-    problems.push(error([slot.matchId], "A team can't referee its own match."));
+    problems.push(
+      error("REFEREES_OWN_MATCH", [slot.matchId], "A team can't referee its own match.", [
+        slot.refereeTeamId,
+      ]),
+    );
   const pools = input.matches.filter(
     (other) =>
       match?.phase === "PLAYOFF" && other.phase === "POOL" && other.divisionId === match.divisionId,
@@ -47,7 +69,11 @@ function slotProblems(
     const earlier = slotOf.get(id);
     if (earlier && earlier.endsAt > slot.startsAt)
       problems.push(
-        error([slot.matchId, id], "The match starts before a match it waits for has ended."),
+        error(
+          "BEFORE_PREREQUISITE",
+          [slot.matchId, id],
+          "The match starts before a match it waits for has ended.",
+        ),
       );
   }
   return problems;
@@ -63,17 +89,24 @@ function pairProblems(
   const ids = [a.matchId, b.matchId];
   const problems: ScheduleProblem[] = [];
   if (a.court === b.court && overlaps(a, b))
-    problems.push(error(ids, `Court ${a.court} is double-booked.`));
+    problems.push(error("COURT_DOUBLE_BOOKED", ids, `Court ${a.court} is double-booked.`));
 
   const teamsA = teamsOf.get(a.matchId) ?? [];
-  if (!(teamsOf.get(b.matchId) ?? []).some((team) => teamsA.includes(team))) return problems;
-  if (overlaps(a, b)) return [...problems, error(ids, "A team plays two matches at once.")];
+  const shared = (teamsOf.get(b.matchId) ?? []).filter((team) => teamsA.includes(team));
+  if (shared.length === 0) return problems;
+  if (overlaps(a, b))
+    return [
+      ...problems,
+      error("TEAM_PLAYS_TWICE", ids, "A team plays two matches at once.", shared),
+    ];
 
   const [first, second] = a.startsAt < b.startsAt ? [a, b] : [b, a];
   if (minutesBetween(first.endsAt, second.startsAt) < input.minRestMinutes)
     problems.push({
       severity: "WARNING",
+      code: "SHORT_REST",
       matchIds: ids,
+      teamIds: shared,
       message: `A team rests less than ${input.minRestMinutes} minutes.`,
     });
   return problems;
@@ -89,11 +122,21 @@ function refereeProblems(
   const ids = [a.matchId, b.matchId];
   const problems: ScheduleProblem[] = [];
   if (a.refereeTeamId !== null && a.refereeTeamId === b.refereeTeamId)
-    problems.push(error(ids, "A team referees two matches at once."));
+    problems.push(
+      error("REFEREES_TWICE", ids, "A team referees two matches at once.", [a.refereeTeamId]),
+    );
   const refereesWhilePlaying = (ref: ScheduleSlot, play: ScheduleSlot) =>
     ref.refereeTeamId !== null && (teamsOf.get(play.matchId) ?? []).includes(ref.refereeTeamId);
-  if (refereesWhilePlaying(a, b) || refereesWhilePlaying(b, a))
-    problems.push(error(ids, "A team plays and referees at the same time."));
+  for (const [ref, play] of [
+    [a, b],
+    [b, a],
+  ])
+    if (refereesWhilePlaying(ref, play))
+      problems.push(
+        error("PLAYS_AND_REFEREES", ids, "A team plays and referees at the same time.", [
+          ref.refereeTeamId!,
+        ]),
+      );
   return problems;
 }
 
@@ -112,11 +155,13 @@ function dailyLimitProblems(input: ScheduleInput, slots: ScheduleSlot[]): Schedu
       byTeamAndDay.set(key, [...(byTeamAndDay.get(key) ?? []), slot.matchId]);
     }
   }
-  return [...byTeamAndDay.values()]
-    .filter((matchIds) => matchIds.length > max)
-    .map((matchIds) => ({
+  return [...byTeamAndDay]
+    .filter(([, matchIds]) => matchIds.length > max)
+    .map(([key, matchIds]) => ({
       severity: "WARNING",
+      code: "OVER_DAILY_LIMIT",
       matchIds,
+      teamIds: [key.split("@")[0]],
       message: `A team plays more than ${max} matches in one day.`,
     }));
 }

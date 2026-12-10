@@ -6,10 +6,11 @@ import { requireUser, type VerifyIdToken } from "../../auth.ts";
 import { requirePermission, type FindAccountRole } from "../../authorization.ts";
 import type { Database } from "../../db.ts";
 import { createScheduleRepository } from "./repository.ts";
-import { generateBody, scheduleParams } from "./schemas.ts";
+import { changeBody, generateBody, scheduleParams } from "./schemas.ts";
 import {
   createScheduleService,
   type Accounts,
+  type ChangeInput,
   type GenerateInput,
   type Setups,
   type Tournaments,
@@ -51,5 +52,12 @@ export const scheduleRoutes: FastifyPluginAsync<{
       config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
     },
     (request) => schedule.generate(request.firebaseUid, request.params.id, request.body),
+  );
+
+  // Move a match (RALLY-216), or preview what moving it would break.
+  app.post<Tournament & { Body: ChangeInput }>(
+    "/:id/schedule/changes",
+    { schema: { params: scheduleParams, body: changeBody } },
+    (request) => schedule.change(request.firebaseUid, request.params.id, request.body),
   );
 };

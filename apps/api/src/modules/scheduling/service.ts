@@ -7,7 +7,15 @@ import { defaultDays, parseDays, toLocalDay, type DaysProblem, type LocalDay } f
 import { generateSchedule } from "./generate.ts";
 import { divisionMatches, schedulable, type DivisionSetup } from "./matches.ts";
 import type { ScheduleRepository } from "./repository.ts";
-import { scheduleInput, toScheduleResponse, toSlotsToSave } from "./response.ts";
+import { applyChange, newProblems, type ChangeRefusal, type DraftSlot } from "./edit.ts";
+import {
+  draftProblems,
+  scheduleInput,
+  toProblemResponse,
+  toScheduleResponse,
+  toSlotsToSave,
+} from "./response.ts";
+import { fromMontrealTime } from "../tournaments/montreal-time.ts";
 
 // What this module needs from the others, passed in by app.ts.
 export type Accounts = {
@@ -39,6 +47,21 @@ type Deps = {
   setups: Setups;
 };
 
+// A change as the app sends it: times are Montreal times.
+export type ChangeInput = {
+  preview: boolean;
+  change: { kind: "MOVE"; matchKey: string; court: number; startsAt: string };
+};
+
+const refusals: Record<ChangeRefusal, [number, string]> = {
+  unknownMatch: [404, "This match isn't in the schedule. Reload and try again."],
+  noSuchCourt: [400, "That court doesn't exist."],
+  locked: [409, "This match is locked. Unlock it to change it."],
+};
+
+const changed = (before: DraftSlot[], after: DraftSlot[]) =>
+  after.filter((slot, index) => JSON.stringify(slot) !== JSON.stringify(before[index]));
+
 export type GenerateInput = {
   teamReferees: boolean;
   maxMatchesPerDay: number | null;
@@ -58,24 +81,59 @@ const daysMessages: Record<DaysProblem, string> = {
 
 const DEFAULT_OPTIONS = { teamReferees: true, maxMatchesPerDay: 3 };
 
-export const createScheduleService = ({ schedules, accounts, tournaments, setups }: Deps) => {
-  // The caller's own tournament. Anyone else's is "not found", so nobody learns
-  // what exists. The route already checked the caller may organize tournaments.
-  const ownTournament = async (firebaseUid: string, tournamentId: string) => {
+// The caller's own tournament and its ready divisions' matches. Anyone else's
+// tournament is "not found", so nobody learns what exists. The route already
+// checked the caller may organize tournaments.
+const createLoader =
+  (accounts: Accounts, tournaments: Tournaments, setups: Setups) =>
+  async (firebaseUid: string, tournamentId: string) => {
     const account = await accounts.findAccount(firebaseUid);
     const tournament = await tournaments.find(tournamentId);
     if (!account || !tournament || tournament.organizerId !== account.id)
       throw httpError(404, "Tournament not found.");
-    return tournament;
-  };
-
-  // The ready divisions' matches. Divisions without pools are left out.
-  const load = async (firebaseUid: string, tournamentId: string) => {
-    const tournament = await ownTournament(firebaseUid, tournamentId);
     const divisionSetups = await setups.byDivision(tournament.divisions.map(({ id }) => id));
     const matches = divisionMatches(divisionSetups.filter(schedulable));
     return { tournament, divisionSetups, matches };
   };
+
+type Load = ReturnType<typeof createLoader>;
+
+// One change to the draft (RALLY-216): the problems it brings, and, unless
+// it's a preview, the saved draft. A change that breaks a rule is saved;
+// its errors block publishing.
+const createChange =
+  (
+    schedules: ScheduleRepository,
+    load: Load,
+    get: (firebaseUid: string, tournamentId: string) => Promise<object>,
+  ) =>
+  async (firebaseUid: string, tournamentId: string, input: ChangeInput) => {
+    const { tournament, matches } = await load(firebaseUid, tournamentId);
+    const draft = await schedules.findDraft(tournamentId);
+    if (!draft) throw httpError(404, "Generate a schedule first.");
+    if (!tournament.courts)
+      throw httpError(409, "Set the number of courts in the tournament's details first.");
+    const startsAt = fromMontrealTime(input.change.startsAt);
+    if (!startsAt) throw httpError(400, "That time doesn't exist.");
+    const minutes = new Map(matches.map((match) => [match.id, match.minutes]));
+    const slots = applyChange(
+      draft.slots,
+      { ...input.change, startsAt },
+      { courts: tournament.courts, minutesOf: (key) => minutes.get(key) },
+    );
+    if (typeof slots === "string") throw httpError(...refusals[slots]);
+
+    const problems = newProblems(
+      draftProblems(tournament.courts, draft, draft.slots, matches),
+      draftProblems(tournament.courts, draft, slots, matches),
+    ).map(toProblemResponse);
+    if (input.preview) return { newProblems: problems };
+    await schedules.updateDraftSlots(draft.id, changed(draft.slots, slots));
+    return { ...(await get(firebaseUid, tournamentId)), newProblems: problems };
+  };
+
+export const createScheduleService = ({ schedules, accounts, tournaments, setups }: Deps) => {
+  const load = createLoader(accounts, tournaments, setups);
 
   // Everything the Schedule tab shows: the inputs, the options (saved or the
   // defaults) and the draft with its problems.
@@ -113,5 +171,7 @@ export const createScheduleService = ({ schedules, accounts, tournaments, setups
     return get(firebaseUid, tournamentId);
   };
 
-  return { get, generate };
+  const change = createChange(schedules, load, get);
+
+  return { get, generate, change };
 };
