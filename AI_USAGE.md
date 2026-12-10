@@ -47,7 +47,7 @@ List every substantive feature, as defined in [rubric §1](docs/course/soen-490/
 | Team sign-up                     | RALLY-36 (#58), RALLY-51 (#73), PR [#335](https://github.com/Rally-SOEN490/Rally/pull/335)                                 | 50% or more AI-generated |
 | Game set up                      | RALLY-281 (#412), PR [#418](https://github.com/Rally-SOEN490/Rally/pull/418)                                               | 50% or more AI-generated |
 | Game set up: pools and playoffs  | RALLY-79 (#101), RALLY-81 (#103), pull request not opened yet                                                              | 50% or more AI-generated |
-| Opt-in email printing            | RALLY-228 (#314), pull request not opened yet                                                                              | 50% or more AI-generated |
+| Opt-in email printing            | RALLY-228 (#314), RALLY-309 (#463), PR [#465](https://github.com/Rally-SOEN490/Rally/pull/465)                             | 50% or more AI-generated |
 
 ## Feature descriptions
 
@@ -152,9 +152,9 @@ Verification: the [shared rule tests](apps/api/test/game-setup-rules.test.ts) an
 
 Problems and corrections: Prisma's engine download was blocked in Claude's environment, so the migration was written by hand and applied with `psql`; `prisma migrate dev` should be run once locally to confirm the schema and migration match. `prisma format` rewrote the whole schema again, so the change was redone by hand. The API's CORS settings and the app's request helper didn't allow PUT, so both were changed. React Compiler lint rejected the first drag code (refs read during render, a shared value changed with `.value`); it now keeps the drag's state in a small class and uses `.set()`. Drag and drop was not tried on a phone or in a browser here: only through the accessibility actions in tests.
 
-### RALLY-228: Opt-in email printing
+### RALLY-228, RALLY-309: Opt-in email printing
 
-Pull request: not opened yet.
+Pull request: [#465](https://github.com/Rally-SOEN490/Rally/pull/465).
 
 Claude Code (Claude Opus 5.5) wrote the change from the task (#314): the `EMAIL_DELIVERY=log` setting and its startup checks, the choice of email transport, the API turning organizer applications off when no email can go out (503 when applying, `applicationsOpen` on `GET /organizer-applications/me`), the app's "Requests are paused" state, the tests and the documentation. It chose to start the API with applications turned off rather than refuse to start: that is safe whatever `NODE_ENV` is and keeps the API running for developers who set nothing. The choice and its reasons are in the [organizer applications architecture](docs/architecture/organizer-applications.md#email-delivery-outbox), for review in the pull request. It ran `main`'s API and this branch against a local database and the web app, took the before and after screenshots and the recording, and checked the API log in each case.
 
