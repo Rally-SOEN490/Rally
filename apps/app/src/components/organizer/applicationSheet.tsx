@@ -54,7 +54,10 @@ function SheetContent({ onClose }: { onClose: () => void }) {
   return (
     <View style={styles.overlay}>
       <Pressable testID="organizer-sheet-backdrop" style={styles.backdrop} onPress={close} />
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={styles.sheetFrame}
+      >
         <View testID="organizer-sheet" style={styles.sheet}>
           <View style={styles.grabber} />
           <View style={styles.header}>
