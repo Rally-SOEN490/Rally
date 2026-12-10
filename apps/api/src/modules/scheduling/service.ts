@@ -17,6 +17,7 @@ import {
 import {
   draftProblems,
   scheduleInput,
+  toMatch,
   toProblemResponse,
   toScheduleResponse,
   toSlotsToSave,
@@ -31,6 +32,7 @@ export type Accounts = {
 export type Tournaments = {
   find: (tournamentId: string) => Promise<{
     organizerId: string;
+    published: boolean;
     courts: number | null;
     startsAt: Date | null;
     endsAt: Date | null;
@@ -78,6 +80,26 @@ const refusals: Record<ChangeRefusal, [number, string]> = {
 
 const changed = (before: DraftSlot[], after: DraftSlot[]) =>
   after.filter((slot, index) => JSON.stringify(slot) !== JSON.stringify(before[index]));
+
+// Publishing (RALLY-217). Warnings need the organizer's say-so.
+export type PublishInput = { acknowledgeWarnings: boolean };
+
+type ScheduleView = Pick<ReturnType<typeof toScheduleResponse>, "schedule">;
+
+// Why the draft can't be published yet, or null. Errors and matches off the
+// grid block it; warnings only need acknowledging.
+export const publishBlocker = (view: ScheduleView, acknowledgeWarnings: boolean) => {
+  const draft = view.schedule;
+  if (!draft) return "Generate a schedule first.";
+  if (draft.outOfDate) return "The pools or playoffs changed since Generate. Generate again first.";
+  const off = draft.matches.filter((match) => match.startsAt === null).length;
+  if (off > 0) return `${off} ${off === 1 ? "match isn't" : "matches aren't"} on the grid yet.`;
+  if (draft.problems.some((problem) => problem.severity === "ERROR"))
+    return "Fix the schedule's errors before publishing.";
+  if (!acknowledgeWarnings && draft.problems.length > 0)
+    return "Check the warnings, then publish anyway.";
+  return null;
+};
 
 export type GenerateInput = {
   teamReferees: boolean;
@@ -166,12 +188,11 @@ const createChange =
     return { ...(await get(firebaseUid, tournamentId)), newProblems: problems };
   };
 
-export const createScheduleService = ({ schedules, accounts, tournaments, setups }: Deps) => {
-  const load = createLoader(accounts, tournaments, setups);
-
-  // Everything the Schedule tab shows: the inputs, the options (saved or the
-  // defaults) and the draft with its problems.
-  const get = async (firebaseUid: string, tournamentId: string) => {
+// Everything the Schedule tab shows: the inputs, the options (saved or the
+// defaults) and the draft with its problems.
+const createGet =
+  (schedules: ScheduleRepository, load: Load) =>
+  async (firebaseUid: string, tournamentId: string) => {
     const { tournament, divisionSetups, matches } = await load(firebaseUid, tournamentId);
     const draft = await schedules.findDraft(tournamentId);
     const options = draft
@@ -182,8 +203,60 @@ export const createScheduleService = ({ schedules, accounts, tournaments, setups
         }
       : { ...DEFAULT_OPTIONS, days: defaultDays(tournament.startsAt, tournament.endsAt) };
 
-    return toScheduleResponse(tournament, divisionSetups, matches, draft, options);
+    const published = await schedules.findPublished(tournamentId);
+    return {
+      ...toScheduleResponse(tournament, divisionSetups, matches, draft, options),
+      // What players see (RALLY-217), and whether the draft has changed since.
+      published: published && {
+        version: published.version,
+        publishedAt: published.publishedAt!.toISOString(),
+        upToDate: !!draft && draft.editedAt <= published.editedAt,
+      },
+    };
   };
+
+// Publish (RALLY-217): players see this copy; publishing again replaces it.
+const createPublish =
+  (schedules: ScheduleRepository, get: ReturnType<typeof createGet>) =>
+  async (firebaseUid: string, tournamentId: string, input: PublishInput) => {
+    const view = await get(firebaseUid, tournamentId);
+    const blocker = publishBlocker(view, input.acknowledgeWarnings);
+    if (blocker) throw httpError(view.schedule ? 409 : 404, blocker);
+    await schedules.publishDraft(tournamentId);
+    return get(firebaseUid, tournamentId);
+  };
+
+// What players see (RALLY-217): the published copy, never the draft. Any
+// signed-in user, for a published tournament; the player screens are RALLY-90.
+export const createPublishedSchedule =
+  ({ schedules, tournaments, setups }: Omit<Deps, "accounts">) =>
+  async (tournamentId: string) => {
+    const tournament = await tournaments.find(tournamentId);
+    const published = tournament?.published && (await schedules.findPublished(tournamentId));
+    if (!tournament || !published) throw httpError(404, "This tournament has no schedule yet.");
+    const divisionSetups = await setups.byDivision(tournament.divisions.map(({ id }) => id));
+    const matches = divisionMatches(divisionSetups.filter(schedulable));
+    const byKey = new Map(matches.map((match) => [match.id, match]));
+    return {
+      version: published.version,
+      publishedAt: published.publishedAt!.toISOString(),
+      courts: tournament.courts,
+      days: published.days.map(toLocalDay),
+      divisions: tournament.divisions,
+      teams: divisionSetups.flatMap((setup) =>
+        setup.teams.map((team) => ({ ...team, divisionId: setup.id })),
+      ),
+      matches: published.slots.flatMap((slot) => {
+        const match = byKey.get(slot.matchKey);
+        return match && slot.startsAt ? [toMatch(slot, match)] : [];
+      }),
+    };
+  };
+
+export const createScheduleService = ({ schedules, accounts, tournaments, setups }: Deps) => {
+  const load = createLoader(accounts, tournaments, setups);
+
+  const get = createGet(schedules, load);
 
   // Generate: places every match of the ready divisions and saves the result as
   // the draft, replacing the previous draft. Players never see a draft.
@@ -218,5 +291,7 @@ export const createScheduleService = ({ schedules, accounts, tournaments, setups
 
   const change = createChange(schedules, load, get);
 
-  return { get, generate, change };
+  const publish = createPublish(schedules, get);
+
+  return { get, generate, change, publish };
 };

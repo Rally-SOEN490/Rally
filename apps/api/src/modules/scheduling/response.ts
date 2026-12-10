@@ -119,7 +119,7 @@ export const draftProblems = (
   return scheduleProblems(scheduleInput(courts, draft.days, draft, matches), placed);
 };
 
-const toMatch = (slot: Slot, match: DivisionMatch) => ({
+export const toMatch = (slot: Slot, match: DivisionMatch) => ({
   key: slot.matchKey,
   divisionId: match.divisionId,
   phase: match.phase,

@@ -55,3 +55,5 @@ export const changeBody = exactly({
     ],
   },
 });
+
+export const publishBody = exactly({ acknowledgeWarnings: { type: "boolean" } });
