@@ -14,9 +14,10 @@ import type { Database } from "./db.ts";
 import type { ProfilePhotoStorage } from "./modules/users/photo-storage.ts";
 import { healthRoutes } from "./health.ts";
 import { syncBadgeCatalog } from "./modules/badges/repository.ts";
-import { createGameSetupProgress } from "./modules/game-setup/lookup.ts";
+import { createGameSetupProgress, createScheduleSetupLookup } from "./modules/game-setup/lookup.ts";
 import { gameSetupRoutes } from "./modules/game-setup/routes.ts";
 import { organizerApplicationRoutes } from "./modules/organizer-applications/routes.ts";
+import { scheduleRoutes } from "./modules/scheduling/routes.ts";
 import {
   createDivisionTeamLookup,
   createTeamLeaver,
@@ -25,6 +26,7 @@ import {
 import { teamRoutes } from "./modules/teams/routes.ts";
 import { tournamentRoutes } from "./modules/tournaments/routes.ts";
 import { createGameSetupTournamentLookup } from "./modules/tournaments/game-setup-lookup.ts";
+import { createScheduleTournamentLookup } from "./modules/tournaments/schedule-lookup.ts";
 import { createSignUpLookup } from "./modules/tournaments/sign-up-lookup.ts";
 import { createUserRepository } from "./modules/users/repository.ts";
 import { userRoutes } from "./modules/users/routes.ts";
@@ -61,7 +63,7 @@ const sendError = (error: FastifyError, request: FastifyRequest, reply: FastifyR
   return reply.code(500).send({ message: "Something went wrong on our side. Please try again." });
 };
 
-// Tournaments, their teams and their Game set up, all under /tournaments. The
+// Tournaments, their teams, Game set up and schedule, all under /tournaments. The
 // modules talk to each other only through the small interfaces passed in here.
 const registerTournamentModules = async (
   app: FastifyInstance,
@@ -97,6 +99,16 @@ const registerTournamentModules = async (
     accounts: { findAccount: users.findAccount },
     tournaments: createGameSetupTournamentLookup(db),
     teams: divisionTeams,
+    prefix: "/tournaments",
+  });
+  // A tournament's schedule (RALLY-83), built from its divisions' Game set up.
+  await app.register(scheduleRoutes, {
+    db,
+    verifyIdToken,
+    findRole: users.findRoleByFirebaseUid,
+    accounts: { findAccount: users.findAccount },
+    tournaments: createScheduleTournamentLookup(db),
+    setups: createScheduleSetupLookup(db, divisionTeams),
     prefix: "/tournaments",
   });
 };
