@@ -427,6 +427,32 @@ export const tournamentCopy = {
     closedToRequests: "This team isn't taking join requests",
     signUpsClosed: "Sign-ups for this tournament are closed",
     onAnotherTeam: "You're on another team in this tournament",
+    // Leaving the team.
+    leave: "Leave team",
+    leaveTitle: (team: string) => `Leave ${team}?`,
+    leaveMessage:
+      "You'll no longer be on this team. You can still sign up or ask to join another team while sign-ups are open.",
+    leaveCaptainMessage: (next: string) =>
+      `You'll no longer be on this team, and ${next} will become its captain.`,
+    // Once sign-ups close, leaving is for good: they can't sign up or join another team.
+    leaveClosedMessage:
+      "Sign-ups for this tournament are closed. If you leave this team, you won't be able to join another team or sign up for this tournament again. Are you sure you want to leave?",
+    leaveClosedCaptainMessage: (next: string) =>
+      `Sign-ups for this tournament are closed. If you leave this team, you won't be able to join another team or sign up for this tournament again, and ${next} will become its captain. Are you sure you want to leave?`,
+    leaving: "Leaving…",
+    cancel: "Cancel",
+    onlyPlayer:
+      "You're the only player, so you can't leave this team. To drop out, the team has to withdraw from the tournament.",
+    rostersLocked: "The tournament has started, so this roster is locked.",
+    // Removing a player.
+    remove: "Remove",
+    removeLabel: (name: string) => `Remove ${name}`,
+    removeTitle: (name: string) => `Remove ${name}?`,
+    removeMessage: (name: string, team: string) =>
+      `${name} will no longer be on ${team}. They can ask to join again while sign-ups are open.`,
+    removeClosedMessage: (name: string, team: string) =>
+      `Sign-ups for this tournament are closed. If you remove ${name}, they'll no longer be on ${team} and won't be able to join a team in this tournament again.`,
+    removing: "Removing…",
   },
 
   // "Join a team" (RALLY-38): the teams taking requests, by division.

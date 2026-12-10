@@ -214,6 +214,8 @@ export type TeamPage = {
   tournament: { id: string; name: string };
   division: { id: string; name: string };
   signUps: SignUps;
+  // True once the tournament has started: nobody can leave or be removed.
+  rostersLocked: boolean;
   // The captain first, then by when they joined.
   players: TeamPlayer[];
   viewer: {
@@ -263,6 +265,19 @@ export const answerJoinRequest = (
     "POST",
     `/tournaments/${tournamentId}/teams/${teamId}/join-requests/${requestId}/${answer}`,
   );
+
+// Leaves a team. The server answers with nothing.
+export const leaveTeam = (user: User, tournamentId: string, teamId: string): Promise<void> =>
+  request(user, "POST", `/tournaments/${tournamentId}/teams/${teamId}/leave`);
+
+// The captain removes a player. Answers with the updated page.
+export const removeTeamPlayer = (
+  user: User,
+  tournamentId: string,
+  teamId: string,
+  playerId: string,
+): Promise<TeamPage> =>
+  request(user, "DELETE", `/tournaments/${tournamentId}/teams/${teamId}/players/${playerId}`);
 
 // "Chloé M." → "CM", for a player's round avatar.
 export const initials = (name: string) =>

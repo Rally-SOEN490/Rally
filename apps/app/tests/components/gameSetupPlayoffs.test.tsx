@@ -107,7 +107,9 @@ describe("Playoffs tab", () => {
     expect(screen.getByRole("radio", { name: "16" })).toBeDisabled();
     expect(screen.getByRole("radio", { name: "4" })).toBeEnabled();
   });
+});
 
+describe("Playoffs tab teams and rounds", () => {
   it("has no third place game with 2 teams", async () => {
     await showPlayoffs();
 
@@ -142,7 +144,9 @@ describe("Playoffs tab", () => {
       "/tournaments/t1/game-setup/d1/rounds/quarterfinal?playoff=Gold%20bracket&games=4",
     );
   });
+});
 
+describe("Playoffs tab saving", () => {
   it("saves the name, team count and third place game", async () => {
     jest.mocked(savePlayoffs).mockResolvedValue(twoPools());
     await showPlayoffs();

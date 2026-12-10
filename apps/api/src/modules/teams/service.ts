@@ -13,6 +13,9 @@ import {
   type Answer,
   type RequestIds,
 } from "./join-requests.ts";
+import { leaveTeam, removePlayer } from "./roster.ts";
+
+type PlayerIds = { tournamentId: string; teamId: string; playerId: string };
 
 // What this module needs from the users module, passed in by app.ts.
 export type Accounts = {
@@ -29,6 +32,8 @@ export type Tournaments = {
     transaction: Transaction,
   ) => Promise<{
     signUps: SignUps;
+    // True once it has started
+    rostersLocked: boolean;
     divisions: { id: string; name: string; maxTeams: number }[];
   } | null>;
   // A published tournament's name, sign-ups and divisions, for a team page.
@@ -39,6 +44,7 @@ export type Tournaments = {
   ) => Promise<{
     name: string;
     signUps: SignUps;
+    rostersLocked: boolean;
     divisions: { id: string; name: string }[];
   } | null>;
 };
@@ -124,5 +130,8 @@ export const createTeamService = (dependencies: Omit<Deps, "now"> & { now?: () =
       askToJoin(deps, firebaseUid, tournamentId, teamId, message),
     answer: (firebaseUid: string, ids: RequestIds, answer: Answer) =>
       answerRequest(deps, firebaseUid, ids, answer),
+    leave: (firebaseUid: string, tournamentId: string, teamId: string) =>
+      leaveTeam(deps, firebaseUid, tournamentId, teamId),
+    removePlayer: (firebaseUid: string, ids: PlayerIds) => removePlayer(deps, firebaseUid, ids),
   };
 };
