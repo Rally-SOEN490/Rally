@@ -82,6 +82,15 @@ export const createTeamRepository = (db: Database) => ({
   },
 
   listByTournament: (tournamentId: string) => listByTournament(db, tournamentId),
+
+  // The teams of some divisions, in the order they signed up: only their id,
+  // name and division (Game set up, RALLY-79).
+  listInDivisions: (divisionIds: string[], transaction: Transaction = db) =>
+    transaction.team.findMany({
+      where: { divisionId: { in: divisionIds } },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { id: true, name: true, divisionId: true },
+    }),
 });
 
 export type TeamRepository = ReturnType<typeof createTeamRepository>;

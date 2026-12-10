@@ -3,16 +3,28 @@
 
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
-import Fastify, { type FastifyError, type FastifyReply, type FastifyRequest } from "fastify";
+import Fastify, {
+  type FastifyError,
+  type FastifyInstance,
+  type FastifyReply,
+  type FastifyRequest,
+} from "fastify";
 import type { VerifyIdToken } from "./auth.ts";
 import type { Database } from "./db.ts";
 import type { ProfilePhotoStorage } from "./modules/users/photo-storage.ts";
 import { healthRoutes } from "./health.ts";
 import { syncBadgeCatalog } from "./modules/badges/repository.ts";
+import { createGameSetupProgress } from "./modules/game-setup/lookup.ts";
+import { gameSetupRoutes } from "./modules/game-setup/routes.ts";
 import { organizerApplicationRoutes } from "./modules/organizer-applications/routes.ts";
-import { createTeamLeaver, createTeamLookup } from "./modules/teams/lookup.ts";
+import {
+  createDivisionTeamLookup,
+  createTeamLeaver,
+  createTeamLookup,
+} from "./modules/teams/lookup.ts";
 import { teamRoutes } from "./modules/teams/routes.ts";
 import { tournamentRoutes } from "./modules/tournaments/routes.ts";
+import { createGameSetupTournamentLookup } from "./modules/tournaments/game-setup-lookup.ts";
 import { createSignUpLookup } from "./modules/tournaments/sign-up-lookup.ts";
 import { createUserRepository } from "./modules/users/repository.ts";
 import { userRoutes } from "./modules/users/routes.ts";
@@ -34,6 +46,10 @@ export type AppOptions = {
   };
 };
 
+// Browsers only send the request methods listed here. PUT replaces a
+// division's pools, assignment or playoff (Game set up).
+const allowedMethods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+
 // The app shows `message` to the user, so keep it short and never send
 // internal details (database errors name our tables). The log keeps the details.
 const sendError = (error: FastifyError, request: FastifyRequest, reply: FastifyReply) => {
@@ -43,6 +59,46 @@ const sendError = (error: FastifyError, request: FastifyRequest, reply: FastifyR
   if (statusCode < 500) return reply.code(statusCode).send({ message: error.message });
   request.log.error(error);
   return reply.code(500).send({ message: "Something went wrong on our side. Please try again." });
+};
+
+// Tournaments, their teams and their Game set up, all under /tournaments. The
+// modules talk to each other only through the small interfaces passed in here.
+const registerTournamentModules = async (
+  app: FastifyInstance,
+  {
+    db,
+    verifyIdToken,
+    users,
+  }: { db: Database; verifyIdToken: VerifyIdToken; users: ReturnType<typeof createUserRepository> },
+) => {
+  const divisionTeams = createDivisionTeamLookup(db);
+  await app.register(tournamentRoutes, {
+    db,
+    verifyIdToken,
+    accounts: { findAccount: users.findAccount },
+    teams: createTeamLookup(db),
+    gameSetup: createGameSetupProgress(db, divisionTeams),
+    findRole: users.findRoleByFirebaseUid,
+    prefix: "/tournaments",
+  });
+  // Teams live in their own module, under the same /tournaments addresses.
+  await app.register(teamRoutes, {
+    db,
+    verifyIdToken,
+    accounts: { findAccount: users.findAccount },
+    tournaments: createSignUpLookup(db),
+    prefix: "/tournaments",
+  });
+  // A division's pools and playoffs (RALLY-79, RALLY-81), also under /tournaments.
+  await app.register(gameSetupRoutes, {
+    db,
+    verifyIdToken,
+    findRole: users.findRoleByFirebaseUid,
+    accounts: { findAccount: users.findAccount },
+    tournaments: createGameSetupTournamentLookup(db),
+    teams: divisionTeams,
+    prefix: "/tournaments",
+  });
 };
 
 // Builds the API without starting it, so tests can send it requests with app.inject().
@@ -58,8 +114,7 @@ export const buildApp = async ({
   // and profile loads don't have to.
   await syncBadgeCatalog(db);
   const app = Fastify({ logger });
-  // Browsers only send the request methods listed here.
-  await app.register(cors, { origin: corsOrigins, methods: ["GET", "POST", "PATCH", "DELETE"] });
+  await app.register(cors, { origin: corsOrigins, methods: allowedMethods });
   await app.register(multipart, { limits: { files: 1, fileSize: 5 * 1024 * 1024 } });
   app.decorateRequest("firebaseUid", "");
 
@@ -84,21 +139,6 @@ export const buildApp = async ({
     ...organizerApplications,
     prefix: "/organizer-applications",
   });
-  await app.register(tournamentRoutes, {
-    db,
-    verifyIdToken,
-    accounts: { findAccount: users.findAccount },
-    teams: createTeamLookup(db),
-    findRole: users.findRoleByFirebaseUid,
-    prefix: "/tournaments",
-  });
-  // Teams live in their own module, under the same /tournaments addresses.
-  await app.register(teamRoutes, {
-    db,
-    verifyIdToken,
-    accounts: { findAccount: users.findAccount },
-    tournaments: createSignUpLookup(db),
-    prefix: "/tournaments",
-  });
+  await registerTournamentModules(app, { db, verifyIdToken, users });
   return app;
 };

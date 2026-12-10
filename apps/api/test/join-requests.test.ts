@@ -119,6 +119,7 @@ test("shows anyone the team, its tournament, division and players, and nothing p
     tournament: { id: cup, name: "Verdun Winter Cup" },
     division: { id: coed, name: coedB.name },
     signUps: "OPEN",
+    rostersLocked: false,
     players: [{ id: ids.lea, displayName: "lea", isCaptain: true }],
     viewer: {
       isCaptain: false,
