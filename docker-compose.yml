@@ -26,6 +26,8 @@ services:
       retries: 15
 
   # Applies new migrations, then starts the API on http://localhost:3000.
+  # To test organizer applications without a Resend key, set EMAIL_DELIVERY="log"
+  # in apps/api/.env: emails are then printed in `docker compose logs api`.
   api:
     build:
       context: .
