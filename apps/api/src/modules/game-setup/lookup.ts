@@ -59,6 +59,12 @@ const toFormat = (row: MatchFormat): MatchFormat => ({
   changeoverMinutes: row.changeoverMinutes,
 });
 
+// Every round's format: the saved one, or the default.
+const withDefaultRounds = (saved: Map<RoundKind, MatchFormat>) =>
+  Object.fromEntries(
+    ROUND_KINDS.map((kind) => [kind, saved.get(kind) ?? { ...DEFAULT_ROUND_FORMATS[kind] }]),
+  ) as Record<RoundKind, MatchFormat>;
+
 // What the game-setup module offers the scheduling module (RALLY-83): each
 // division's teams, pools (their format and teams by seed) and playoff. A
 // division whose pools aren't saved, or whose teams aren't all assigned, has
@@ -101,15 +107,7 @@ export const createScheduleSetupLookup = (db: Database, teams: DivisionTeams) =>
               : [],
             playoff:
               playoff && playoff.teamCount <= ownTeams.length
-                ? {
-                    ...playoff,
-                    rounds: Object.fromEntries(
-                      ROUND_KINDS.map((kind) => [
-                        kind,
-                        rounds.get(kind) ?? { ...DEFAULT_ROUND_FORMATS[kind] },
-                      ]),
-                    ) as Record<RoundKind, MatchFormat>,
-                  }
+                ? { ...playoff, rounds: withDefaultRounds(rounds) }
                 : null,
           };
         }),
