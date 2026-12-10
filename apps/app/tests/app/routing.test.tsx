@@ -9,6 +9,7 @@ import { Text } from "react-native";
 import TabsLayout from "@/app/(tabs)/_layout";
 import RootLayout from "@/app/_layout";
 import Index from "@/app/index";
+import PlayerProfile from "@/app/players/[id]";
 import { ApiError, getMyAccount, type RallyUser } from "@/lib/api";
 import { auth } from "@/lib/firebase";
 
@@ -18,6 +19,11 @@ jest.mock("@/lib/api", () => ({ ...jest.requireActual("@/lib/api"), getMyAccount
 jest.mock("expo-blur", () => {
   const { View } = jest.requireActual("react-native");
   return { BlurView: (props: object) => <View {...props} /> };
+});
+
+jest.mock("@/components/players/playerProfileScreen", () => {
+  const { Text } = jest.requireActual("react-native");
+  return { PlayerProfileScreen: ({ id }: { id: string }) => <Text>Player profile page {id}</Text> };
 });
 
 const account = {
@@ -62,6 +68,11 @@ const renderApp = (initialUrl = "/") =>
       "organizer-review": () => <Text>Organizer review screen</Text>,
       "tournaments/new": () => <Text>New tournament screen</Text>,
       "tournaments/[id]/index": () => <Text>Tournament page</Text>,
+      "players/[id]": PlayerProfile,
+      "tournaments/[id]/game-setup/index": () => <Text>Game set up divisions</Text>,
+      "tournaments/[id]/game-setup/[divisionId]/index": () => <Text>Division game set up</Text>,
+      "tournaments/[id]/game-setup/[divisionId]/assign": () => <Text>Assign teams</Text>,
+      "tournaments/[id]/game-setup/[divisionId]/rounds/[round]": () => <Text>Round format</Text>,
     },
     { initialUrl },
   );
@@ -120,6 +131,19 @@ it.each([
     "Login screen",
   ],
   ["a signed-out user away from a tournament's page", "/tournaments/t1", signedOut, "Login screen"],
+  ["a signed-out user away from a player's profile", "/players/2", signedOut, "Login screen"],
+  [
+    "an unverified user away from a player's profile",
+    "/players/2",
+    unverified,
+    "Verify email screen",
+  ],
+  [
+    "a signed-out user away from Game set up",
+    "/tournaments/t1/game-setup/d1",
+    signedOut,
+    "Login screen",
+  ],
 ])("keeps %s when they type the URL", async (_, url, user, expected) => {
   await renderApp(url);
   await act(async () => reportUser(user));
@@ -133,6 +157,28 @@ it.each([
   await renderApp(url);
   await act(async () => reportUser(signedOut));
   expect(await screen.findByText(expected)).toBeOnTheScreen();
+});
+
+it("lets a verified user open another player's profile", async () => {
+  await renderApp("/players/2");
+  await act(async () => reportUser(verified));
+  expect(await screen.findByText("Player profile page 2")).toBeOnTheScreen();
+});
+
+it("shows a player opening their own profile the editable one, in the You tab", async () => {
+  await renderApp(`/players/${account.id}`);
+  await act(async () => reportUser(verified));
+  expect(await screen.findByText("Profile screen")).toBeOnTheScreen();
+  expect(screen.queryByText(/Player profile page/)).not.toBeOnTheScreen();
+});
+
+it("recognizes the player's own profile when the address is in upper case", async () => {
+  const id = "abcdef12-3456-4789-abcd-ef1234567890";
+  jest.mocked(getMyAccount).mockResolvedValue({ ...account, id });
+  await renderApp(`/players/${id.toUpperCase()}`);
+  await act(async () => reportUser(verified));
+  expect(await screen.findByText("Profile screen")).toBeOnTheScreen();
+  expect(screen.queryByText(/Player profile page/)).not.toBeOnTheScreen();
 });
 
 it("lets a verified user open the tournament setup (the API decides who may create)", async () => {
@@ -303,6 +349,17 @@ describe("the Rally account", () => {
       expect(signOut).toHaveBeenCalledWith(auth);
     });
   });
+});
+
+it.each([
+  ["/tournaments/t1/game-setup", "Game set up divisions"],
+  ["/tournaments/t1/game-setup/d1", "Division game set up"],
+  ["/tournaments/t1/game-setup/d1/assign", "Assign teams"],
+  ["/tournaments/t1/game-setup/d1/rounds/final", "Round format"],
+])("lets a verified user open %s (the API decides who may)", async (url, expected) => {
+  await renderApp(url);
+  await act(async () => reportUser(verified));
+  expect(await screen.findByText(expected)).toBeOnTheScreen();
 });
 
 it("lets a verified user open a tournament's page (the API decides what they see)", async () => {

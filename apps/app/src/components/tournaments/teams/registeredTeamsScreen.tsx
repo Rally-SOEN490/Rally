@@ -6,6 +6,8 @@ import { router } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { tournamentPaths } from "@/lib/organizer-tournaments";
+import { playerProfilePath } from "@/lib/player-profile";
+import { useSession } from "@/lib/session";
 import {
   emptySpotsIn,
   getRegisteredTeams,
@@ -13,6 +15,7 @@ import {
   type TeamList,
   type TeamListDivision,
 } from "@/lib/tournaments";
+import { playerProfileCopy as profileCopy } from "@/translations/player-profile.en";
 import { tournamentCopy } from "@/translations/tournaments.en";
 import { GREEN } from "../styles";
 import { pageStyles } from "../page/pageStyles";
@@ -32,8 +35,8 @@ function PaidBadge({ paid }: { paid: boolean }) {
   );
 }
 
-// A numbered team card with its players as chips, the captain first. Opens the
-// team's page (RALLY-46).
+// A numbered team card with its players as chips, the captain first. Its
+// header opens the team's page (RALLY-46); a player's chip opens their profile.
 function TeamCard({
   tournamentId,
   team,
@@ -43,35 +46,43 @@ function TeamCard({
   team: RegisteredTeam;
   number: number;
 }) {
+  const { account } = useSession();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityHint={copy.openTeam(team.name)}
-      onPress={() => router.push(tournamentPaths.team(tournamentId, team.id))}
-      style={({ pressed }) => [teamStyles.card, pressed && pageStyles.pressed]}
-    >
-      <View style={teamStyles.teamHeader}>
+    <View style={teamStyles.card}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint={copy.openTeam(team.name)}
+        onPress={() => router.push(tournamentPaths.team(tournamentId, team.id))}
+        hitSlop={{ top: 14, left: 14, right: 14, bottom: 5 }}
+        style={({ pressed }) => [teamStyles.teamHeader, pressed && pageStyles.pressed]}
+      >
         <View style={teamStyles.number}>
           <Text style={teamStyles.numberText}>{number}</Text>
         </View>
         <Text style={teamStyles.teamName}>{team.name}</Text>
         {team.paid !== undefined && <PaidBadge paid={team.paid} />}
         <Text style={teamStyles.playerCount}>{copy.players(team.players.length)}</Text>
-      </View>
+      </Pressable>
       <View style={teamStyles.chips}>
         {team.players.map((player) => (
-          <View
+          <Pressable
             key={player.id}
-            style={[teamStyles.chip, player.isCaptain && teamStyles.captainChip]}
-            accessible
+            accessibilityRole="link"
             accessibilityLabel={player.isCaptain ? copy.captain(player.displayName) : undefined}
+            accessibilityHint={profileCopy.openProfile(player.displayName)}
+            onPress={() => router.push(playerProfilePath(player.id, account?.id))}
+            style={({ pressed }) => [
+              teamStyles.chip,
+              player.isCaptain && teamStyles.captainChip,
+              pressed && pageStyles.pressed,
+            ]}
           >
             {player.isCaptain && <Ionicons name="shield-checkmark" size={13} color={GREEN} />}
             <Text style={teamStyles.chipText}>{player.displayName}</Text>
-          </View>
+          </Pressable>
         ))}
       </View>
-    </Pressable>
+    </View>
   );
 }
 

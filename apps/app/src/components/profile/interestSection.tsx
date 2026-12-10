@@ -32,7 +32,8 @@ const selectedInterests = (selection: InterestSelection) =>
     })),
   );
 
-// A selected interest. Tapping it removes it.
+// A selected interest. Tapping it removes it; without onToggle (another
+// player's profile) it's only a label.
 function SelectedInterestPill({
   category,
   interestKey,
@@ -44,8 +45,14 @@ function SelectedInterestPill({
   interestKey: string;
   label: string;
   saving: boolean;
-  onToggle: ToggleInterest;
+  onToggle?: ToggleInterest;
 }) {
+  if (!onToggle)
+    return (
+      <View style={styles.pill}>
+        <Text style={styles.pillText}>{label}</Text>
+      </View>
+    );
   return (
     <Pressable
       accessibilityRole="button"
@@ -175,14 +182,16 @@ function InterestPicker({
   );
 }
 
+// The player's interests, three at a time. With onToggle they can add and
+// remove them; without it (another player's profile) the section is read-only.
 export const InterestSection = ({
   selection,
-  saving,
+  saving = false,
   onToggle,
 }: {
   selection: InterestSelection;
-  saving: boolean;
-  onToggle: ToggleInterest;
+  saving?: boolean;
+  onToggle?: ToggleInterest;
 }) => {
   const [expanded, setExpanded] = useState(false);
   const [pickerVisible, setPickerVisible] = useState(false);
@@ -210,15 +219,17 @@ export const InterestSection = ({
             onPress={() => setExpanded((value) => !value)}
           />
         )}
-        <AddInterestButton saving={saving} onPress={() => setPickerVisible(true)} />
+        {onToggle && <AddInterestButton saving={saving} onPress={() => setPickerVisible(true)} />}
       </View>
-      <InterestPicker
-        visible={pickerVisible}
-        onClose={() => setPickerVisible(false)}
-        selection={selection}
-        saving={saving}
-        onToggle={onToggle}
-      />
+      {onToggle && (
+        <InterestPicker
+          visible={pickerVisible}
+          onClose={() => setPickerVisible(false)}
+          selection={selection}
+          saving={saving}
+          onToggle={onToggle}
+        />
+      )}
     </View>
   );
 };

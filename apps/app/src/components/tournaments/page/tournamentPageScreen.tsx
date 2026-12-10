@@ -1,20 +1,18 @@
 // Copyright (c) 2026 Rally. All rights reserved.
 // AI contribution: 50% or more AI-generated
 
-import { Ionicons } from "@expo/vector-icons";
 import { router, type Href } from "expo-router";
-import { tournamentPaths } from "@/lib/organizer-tournaments";
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ApiError, apiErrorMessage } from "@/lib/api";
-import { getTournamentPage, type MyTeam, type TournamentPage } from "@/lib/tournaments";
+import { tournamentPaths } from "@/lib/organizer-tournaments";
 import { useSession } from "@/lib/session";
+import { getTournamentPage, type MyTeam, type TournamentPage } from "@/lib/tournaments";
 import { tournamentCopy } from "@/translations/tournaments.en";
-import { GREEN } from "../styles";
 import { BottomBar } from "./bottomBar";
-import { DivisionsSection, RegisteredTeams } from "./divisionsSection";
+import { DivisionsSection, GameSetupButton, RegisteredTeams } from "./divisionsSection";
 import { InfoCard } from "./infoCard";
+import { BackButton, PageStatus, useLoadPage } from "./loadPage";
 import { MyRequestsCard } from "./myRequestsCard";
 import { bottomBar, withMyTeam } from "./pageModel";
 import { pageStyles } from "./pageStyles";
@@ -23,34 +21,15 @@ import { SignUpSheet } from "./signUpSheet";
 
 const copy = tournamentCopy.page;
 
-type Loaded =
-  | { kind: "loading" }
-  | { kind: "failed"; message: string; canRetry: boolean }
-  | { kind: "ready"; page: TournamentPage };
-
-// Back to where the page was opened from; Search when it was opened directly,
-// as from a link on the web.
-const goBack = () => (router.canGoBack() ? router.back() : router.replace("/search" as Href));
-
-function BackButton() {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={copy.back}
-      onPress={goBack}
-      style={pageStyles.backButton}
-    >
-      <Ionicons name="chevron-back" size={22} color={GREEN} />
-    </Pressable>
-  );
-}
+// Search when the page was opened directly, as from a link on the web.
+const backFallback = "/search" as Href;
 
 // The scrolling part of the page: details, the viewer's join requests, the
-// description, the divisions and the organizer's Registered teams.
+// description, the divisions and the organizer's actions.
 function PageBody({ page }: { page: TournamentPage }) {
   return (
     <ScrollView contentContainerStyle={pageStyles.content}>
-      <BackButton />
+      <BackButton fallback={backFallback} />
       <Text style={pageStyles.title} accessibilityRole="header">
         {page.name}
       </Text>
@@ -70,6 +49,7 @@ function PageBody({ page }: { page: TournamentPage }) {
       ) : null}
       <DivisionsSection page={page} />
       {page.isOrganizer && <RegisteredTeams tournamentId={page.id} />}
+      {page.isOrganizer && page.divisions.length > 0 && <GameSetupButton page={page} />}
     </ScrollView>
   );
 }
@@ -124,32 +104,9 @@ function PageContent({
 // Loads the page, with retry. A missing tournament can't be retried.
 function useTournamentPage(id: string) {
   const { user } = useSession();
-  const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
-  const [attempt, setAttempt] = useState(0);
+  const { loaded, setLoaded, retry } = useLoadPage(id, getTournamentPage);
   const latestRefresh = useRef(0);
 
-  useEffect(() => {
-    if (!user) return;
-    let isCurrent = true;
-    getTournamentPage(user, id).then(
-      (page) => isCurrent && setLoaded({ kind: "ready", page }),
-      (failure) =>
-        isCurrent &&
-        setLoaded({
-          kind: "failed",
-          message: apiErrorMessage(failure),
-          canRetry: !(failure instanceof ApiError && failure.status === 404),
-        }),
-    );
-    return () => {
-      isCurrent = false;
-    };
-  }, [user, id, attempt]);
-
-  const retry = () => {
-    setLoaded({ kind: "loading" });
-    setAttempt((count) => count + 1);
-  };
   // Fetches the page again behind what is on screen, for the server's current
   // team counts. If that fails, the page stays as it was. Only the latest
   // request counts, so an older answer can't hide a team signed up since.
@@ -174,45 +131,8 @@ function useTournamentPage(id: string) {
   return { loaded, retry, refresh, signedUp };
 }
 
-function PageStatus({
-  loaded,
-  retry,
-}: {
-  loaded: Exclude<Loaded, { kind: "ready" }>;
-  retry: () => void;
-}) {
-  return (
-    <SafeAreaView style={pageStyles.screen}>
-      <View style={{ padding: 16 }}>
-        <BackButton />
-      </View>
-      <View style={pageStyles.center} accessibilityLiveRegion="polite">
-        {loaded.kind === "loading" ? (
-          <>
-            <ActivityIndicator color={GREEN} />
-            <Text style={pageStyles.status}>{copy.loading}</Text>
-          </>
-        ) : (
-          <>
-            <Text style={pageStyles.error}>{loaded.message}</Text>
-            {loaded.canRetry && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={retry}
-                style={pageStyles.secondaryButton}
-              >
-                <Text style={pageStyles.secondaryText}>{copy.retry}</Text>
-              </Pressable>
-            )}
-          </>
-        )}
-      </View>
-    </SafeAreaView>
-  );
-}
-
 // A tournament's page (#301): players see the details and can sign up; its
-// organizer also sees the teams (#285).
+// organizer also sees the teams (#285) and opens Game set up (RALLY-281).
 export function TournamentPageScreen({
   id,
   startCreating = false,
@@ -222,7 +142,8 @@ export function TournamentPageScreen({
   startCreating?: boolean;
 }) {
   const { loaded, retry, refresh, signedUp } = useTournamentPage(id);
-  if (loaded.kind !== "ready") return <PageStatus loaded={loaded} retry={retry} />;
+  if (loaded.kind !== "ready")
+    return <PageStatus loaded={loaded} retry={retry} fallback={backFallback} />;
   return (
     <SafeAreaView edges={["top"]} style={pageStyles.screen}>
       <PageContent

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Rally. All rights reserved.
 // AI contribution: 50% or more AI-generated
 
-import { interestCatalog } from "@/lib/interests";
+import { interestCatalog, type InterestCategory } from "@/lib/interests";
 import { playerFilterCopy as copy } from "@/translations/player-filters.en";
 
 export type SavedInterests = {
@@ -42,15 +42,28 @@ export const PROFILE_FORMATS = interestCatalog.formats.map((format) => ({
   filters: formatFilters[format.key],
 }));
 
-export function getInterestTags(interests?: SavedInterests): Set<string> {
-  const tags = new Set<string>();
-  if (interests?.other?.includes("co-ed")) tags.add("mixed");
-  for (const key of interests?.formats ?? []) {
-    const format = PROFILE_FORMATS.find((option) => option.key === key);
-    for (const tag of format?.filters ?? []) tags.add(tag);
-  }
-  return tags;
+// The "Interested In" filter tags one saved interest counts for: a format's
+// surface and team size, and Co-ed counts as Mixed.
+export function interestTags(category: InterestCategory, key: string): readonly InterestKey[] {
+  if (category === "formats")
+    return PROFILE_FORMATS.find((option) => option.key === key)?.filters ?? [];
+  if (category === "other" && key === "co-ed") return ["mixed"];
+  return [];
 }
+
+export function getInterestTags(interests?: SavedInterests): Set<string> {
+  return new Set(
+    (["formats", "other"] as const).flatMap((category) =>
+      (interests?.[category] ?? []).flatMap((key) => interestTags(category, key)),
+    ),
+  );
+}
+
+// "Indoor 6s" for ("formats", "indoor-6s"). An unknown key shows as itself.
+export const interestLabel = (category: InterestCategory, key: string) =>
+  (interestCatalog[category] as readonly { key: string; label: string }[]).find(
+    (option) => option.key === key,
+  )?.label ?? key;
 
 export function getSharedInterestKeys(interests?: SavedInterests): Set<string> {
   return new Set([
