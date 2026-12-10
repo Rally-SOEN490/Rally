@@ -22,6 +22,14 @@ const listTeams = (uid: string, tournamentId: string) =>
     headers: authHeader(uid),
   });
 
+const setPaid = (uid: string, tournamentId: string, teamId: string, paid: boolean) =>
+  app.inject({
+    method: "PATCH",
+    url: `/tournaments/${tournamentId}/teams/${teamId}/payment`,
+    headers: authHeader(uid),
+    payload: { paid },
+  });
+
 const dates = {
   startsAt: new Date("2027-11-15T14:00:00Z"),
   endsAt: new Date("2027-11-16T00:00:00Z"),
@@ -112,6 +120,7 @@ test("shows the organizer every team by division, with its players and whether i
             id: spikeLee,
             name: "Spike Lee",
             paid: true,
+            paidAt: expect.any(String),
             openToJoinRequests: true,
             players: [
               { id: lea, displayName: "lea", isCaptain: true },
@@ -122,6 +131,7 @@ test("shows the organizer every team by division, with its players and whether i
             id: netResults,
             name: "Net Results",
             paid: false,
+            paidAt: null,
             openToJoinRequests: true,
             players: [{ id: max, displayName: "max", isCaptain: true }],
           },
@@ -130,6 +140,34 @@ test("shows the organizer every team by division, with its players and whether i
       { id: women, name: womenA.name, maxTeams: 8, teams: [] },
     ],
   });
+});
+
+test("lets only the tournament organizer set and clear a team's paid status", async () => {
+  const set = await setPaid("Verdun Volley", cup, netResults, true);
+  expect(set.statusCode).toBe(200);
+  expect(set.json()).toMatchObject({ paid: true, paidAt: expect.any(String) });
+  expect((await listTeams("Verdun Volley", cup)).json().divisions[0].teams[1].paid).toBe(true);
+
+  const clear = await setPaid("Verdun Volley", cup, netResults, false);
+  expect(clear.statusCode).toBe(200);
+  expect(clear.json()).toEqual({ paid: false, paidAt: null });
+  expect((await listTeams("Verdun Volley", cup)).json().divisions[0].teams[1].paid).toBe(false);
+
+  expect((await setPaid("lea", cup, netResults, true)).statusCode).toBe(403);
+  expect((await setPaid("Laval Volley", cup, netResults, true)).statusCode).toBe(403);
+});
+
+test("accepts only a paid boolean and requires a team in this tournament", async () => {
+  const extraField = await app.inject({
+    method: "PATCH",
+    url: `/tournaments/${cup}/teams/${netResults}/payment`,
+    headers: authHeader("Verdun Volley"),
+    payload: { paid: true, amount: 240 },
+  });
+  expect(extraField.statusCode).toBe(400);
+
+  const wrongTournament = await setPaid("Verdun Volley", draft, netResults, true);
+  expect(wrongTournament.statusCode).toBe(404);
 });
 
 test("lists teams in the order they signed up, whatever their names", async () => {
@@ -168,7 +206,10 @@ test.each(["outsider", "lea", "Laval Volley"])(
     expect(body.isOrganizer).toBe(false);
     const teams = body.divisions.flatMap((division: { teams: object[] }) => division.teams);
     expect(teams).toHaveLength(2);
-    for (const team of teams) expect(team).not.toHaveProperty("paid");
+    for (const team of teams) {
+      expect(team).not.toHaveProperty("paid");
+      expect(team).not.toHaveProperty("paidAt");
+    }
     expect(teams[0].players.map((player: { id: string }) => player.id)).toEqual([lea, sam]);
   },
 );

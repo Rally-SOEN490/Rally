@@ -12,6 +12,8 @@ import {
   createTournamentBody,
   divisionParams,
   tournamentParams,
+  teamPaidBody,
+  teamParams,
   updateDivisionBody,
   updateTournamentBody,
 } from "./schemas.ts";
@@ -19,6 +21,7 @@ import { createTournamentService } from "./service.ts";
 
 type Id = { Params: { id: string } };
 type DivisionId = { Params: { id: string; divisionId: string } };
+type TeamId = { Params: { id: string; teamId: string } };
 type TournamentService = ReturnType<typeof createTournamentService>;
 
 // Adding, changing and removing a draft's divisions.
@@ -117,6 +120,18 @@ export const tournamentRoutes: FastifyPluginAsync<{
   // the organizer also sees which teams have paid.
   app.get<Id>("/:id/teams", { schema: { params: tournamentParams } }, (request) =>
     tournaments.listTeams(request.firebaseUid, request.params.id),
+  );
+
+  app.patch<TeamId & { Body: { paid: boolean } }>(
+    "/:id/teams/:teamId/payment",
+    { schema: { params: teamParams, body: teamPaidBody } },
+    (request) =>
+      tournaments.setTeamPaid(
+        request.firebaseUid,
+        request.params.id,
+        request.params.teamId,
+        request.body.paid,
+      ),
   );
 
   // The rest are for organizers and admins. Hooks added inside this register

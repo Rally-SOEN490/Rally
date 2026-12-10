@@ -28,6 +28,27 @@ const summary = (team: TeamPage) => {
   return count;
 };
 
+function PaymentStatus({ team }: { team: TeamPage }) {
+  if (!team.viewer.isMember || team.paid === undefined) return null;
+  return (
+    <View style={[teamStyles.badge, team.paid ? teamStyles.paidBadge : teamStyles.unpaidBadge]}>
+      {team.paid && <Ionicons name="checkmark" size={13} color="#2f7d46" />}
+      <Text style={[teamStyles.badgeText, team.paid ? teamStyles.paidText : teamStyles.unpaidText]}>
+        {team.paid ? copy.paid : copy.unpaid}
+      </Text>
+    </View>
+  );
+}
+
+function TeamSummary({ team }: { team: TeamPage }) {
+  return (
+    <View testID="member-payment-summary" style={teamStyles.paymentStatusRow}>
+      <Text style={[teamStyles.subtitle, teamStyles.paymentSummaryText]}>{summary(team)}</Text>
+      <PaymentStatus team={team} />
+    </View>
+  );
+}
+
 // The captain can remove anyone but themselves until the roster locks.
 function RemoveButton({ player, onPress }: { player: TeamPlayer; onPress: () => void }) {
   return (
@@ -147,7 +168,7 @@ function TeamContent({
         <Text style={[pageStyles.title, { marginTop: -8 }]} accessibilityRole="header">
           {team.name}
         </Text>
-        <Text style={teamStyles.subtitle}>{summary(team)}</Text>
+        <TeamSummary team={team} />
         {team.viewer.isCaptain && <OpenSwitchCard team={team} onChanged={onChanged} />}
         {team.viewer.isCaptain && <RequestsCard team={team} onAnswered={onRefresh} />}
         <Roster team={team} myId={account?.id} onRemove={removing.ask} />

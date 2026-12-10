@@ -112,6 +112,22 @@ const listTeams = async (deps: Deps, firebaseUid: string, tournamentId: string) 
   });
 };
 
+const setTeamPaid = async (
+  deps: Deps,
+  firebaseUid: string,
+  tournamentId: string,
+  teamId: string,
+  paid: boolean,
+) => {
+  const { tournament, isOrganizer } = await findVisible(deps, firebaseUid, tournamentId);
+  if (!isOrganizer)
+    throw httpError(403, "Only this tournament's organizer can change payment status.");
+  const paidAt = paid ? deps.now() : null;
+  const result = await deps.teams.setPaidAt(tournament.id, teamId, paidAt);
+  if (result.count === 0) throw httpError(404, "Team not found.");
+  return { paid, paidAt: paidAt?.toISOString() ?? null };
+};
+
 // Runs `change` on the caller's own draft inside one transaction, then returns the result.
 const changeOwnDraft = async (
   deps: Deps,
@@ -215,6 +231,8 @@ export const createTournamentService = (dependencies: {
     listMine: (firebaseUid: string) => listMine(deps, firebaseUid),
     getPage: (firebaseUid: string, id: string) => getPage(deps, firebaseUid, id),
     listTeams: (firebaseUid: string, id: string) => listTeams(deps, firebaseUid, id),
+    setTeamPaid: (firebaseUid: string, id: string, teamId: string, paid: boolean) =>
+      setTeamPaid(deps, firebaseUid, id, teamId, paid),
     update: (firebaseUid: string, id: string, input: TournamentInput) =>
       update(deps, firebaseUid, id, input),
     addDivision: (firebaseUid: string, id: string, input: DivisionInput) =>

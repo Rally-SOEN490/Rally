@@ -35,6 +35,12 @@ export type Teams = {
   findTeamOf: (tournamentId: string, userId: string) => Promise<MyTeam | null>;
   // Every team in a tournament with its players, in sign-up order.
   listByTournament: (tournamentId: string) => Promise<ListedTeam[]>;
+  // Set or clear a team's manual payment status within a tournament.
+  setPaidAt: (
+    tournamentId: string,
+    teamId: string,
+    paidAt: Date | null,
+  ) => Promise<{ count: number }>;
   // A player's waiting and declined join requests in a tournament, newest first.
   listRequestsOf: (tournamentId: string, userId: string) => Promise<MyJoinRequest[]>;
   // The teams a player is waiting to hear back from in a tournament.
@@ -305,7 +311,9 @@ const toTeamListResponse = (
         name: team.name,
         openToJoinRequests: team.openToJoinRequests,
         players: team.players,
-        ...(viewer.isOrganizer ? { paid: team.paidAt !== null } : {}),
+        ...(viewer.isOrganizer
+          ? { paid: team.paidAt !== null, paidAt: team.paidAt?.toISOString() ?? null }
+          : {}),
       })),
   })),
 });

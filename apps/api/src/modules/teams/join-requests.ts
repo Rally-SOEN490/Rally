@@ -100,6 +100,7 @@ export const getTeam = async (
     rostersLocked: tournament.rostersLocked,
     players,
     viewer,
+    ...(viewer.isMember ? { paid: team.paidAt !== null } : {}),
     ...(requests ? { requests } : {}),
   };
 };

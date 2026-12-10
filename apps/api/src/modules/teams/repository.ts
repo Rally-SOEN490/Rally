@@ -83,6 +83,10 @@ export const createTeamRepository = (db: Database) => ({
 
   listByTournament: (tournamentId: string) => listByTournament(db, tournamentId),
 
+  // Only update a team within the supplied tournament.
+  setPaidAt: (tournamentId: string, teamId: string, paidAt: Date | null) =>
+    db.team.updateMany({ where: { id: teamId, tournamentId }, data: { paidAt } }),
+
   // The teams of some divisions, in the order they signed up: only their id,
   // name and division (Game set up, RALLY-79).
   listInDivisions: (divisionIds: string[], transaction: Transaction = db) =>
