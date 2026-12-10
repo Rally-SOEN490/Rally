@@ -43,9 +43,22 @@ export const normalizeLink = (text: string): string | null | undefined => {
   return isWebAddress(link) ? link : undefined;
 };
 
-// The person's latest application, or null if they never applied.
-export const getMyOrganizerApplication = async (user: User): Promise<OrganizerApplication | null> =>
-  (await request(user, "GET", "/organizer-applications/me")).application;
+// The person's latest application (null if they never applied), and whether
+// the server takes new ones. It doesn't when it can't send the review email.
+export type MyOrganizerRequest = {
+  application: OrganizerApplication | null;
+  applicationsOpen: boolean;
+};
+
+export const getMyOrganizerRequest = async (user: User): Promise<MyOrganizerRequest> => {
+  const { application, applicationsOpen } = await request(
+    user,
+    "GET",
+    "/organizer-applications/me",
+  );
+  // An API from before applications could be turned off doesn't say: they were open.
+  return { application, applicationsOpen: applicationsOpen !== false };
+};
 
 export const applyToBeOrganizer = (
   user: User,

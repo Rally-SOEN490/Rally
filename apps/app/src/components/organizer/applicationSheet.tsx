@@ -101,17 +101,38 @@ function SheetBody({
         <SecondaryButton label={copy.retry} onPress={request.retry} />
       </View>
     );
-  const { application } = loaded;
+  const { application, applicationsOpen } = loaded;
+  if (!application && !applicationsOpen)
+    return (
+      <View>
+        <RequestsPaused />
+        <SecondaryButton label={copy.done} onPress={onDone} />
+      </View>
+    );
   if (!application || request.editing) return <RequestForm request={request} />;
   const canApplyAgain = application.status === "DENIED" || application.status === "EXPIRED";
   return (
     <View>
       <ApplicationStatus application={application} />
-      {canApplyAgain ? (
+      {canApplyAgain && !applicationsOpen && <RequestsPaused />}
+      {canApplyAgain && applicationsOpen ? (
         <SecondaryButton label={copy.sendAgain} onPress={() => request.startOver(application)} />
       ) : (
         <SecondaryButton label={copy.done} onPress={onDone} />
       )}
+    </View>
+  );
+}
+
+// The server can't email reviewers, so it doesn't take new requests for now.
+function RequestsPaused() {
+  return (
+    <View style={styles.statusCard} accessibilityLiveRegion="polite">
+      <View style={styles.statusHeader}>
+        <Ionicons name="pause-circle-outline" size={22} color={GREEN} />
+        <Text style={styles.statusTitle}>{copy.pausedTitle}</Text>
+      </View>
+      <Text style={styles.body}>{copy.pausedMessage}</Text>
     </View>
   );
 }
