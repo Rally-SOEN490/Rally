@@ -182,6 +182,25 @@ describe("GET /tournaments/:id/schedule", () => {
   });
 });
 
+describe("rate limiting schedule generation", () => {
+  test("rate-limits generation by organizer and tournament", async () => {
+    const request = (uid: string | null) =>
+      call("POST", uid, scheduleUrl(cup, "/generate"), options);
+
+    for (let attempt = 0; attempt < 6; attempt++)
+      expect((await request(null)).statusCode).toBe(401);
+
+    for (let attempt = 0; attempt < 5; attempt++)
+      expect((await request("Verdun Volley")).statusCode).toBe(409);
+
+    const limited = await request("Verdun Volley");
+    expect(limited.statusCode).toBe(429);
+    expect(limited.headers["retry-after"]).toBeDefined();
+
+    expect((await request("Laval Volley")).statusCode).toBe(404);
+  });
+});
+
 describe("POST /tournaments/:id/schedule/generate", () => {
   test("fits the mockup's 20 matches over the weekend with no problems", async () => {
     await fourPoolsOfThree();
