@@ -15,6 +15,7 @@ export const createTeamLookup = (db: Database) => {
     countByDivision: teams.countByDivision,
     findTeamOf: teams.findTeamOf,
     listByTournament: teams.listByTournament,
+    setPaidAt: teams.setPaidAt,
     listRequestsOf: joinRequests.listRequestsOf,
     pendingTeamIdsOf: joinRequests.pendingTeamIdsOf,
   };

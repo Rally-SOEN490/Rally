@@ -154,6 +154,23 @@ test("shows the captain the waiting requests with their messages, oldest first",
   ]);
 });
 
+test("shows paid status only to current members of that team", async () => {
+  const paidAt = new Date("2026-12-08T20:55:00.000Z");
+  await testDb.team.update({ where: { id: spikeLee }, data: { paidAt } });
+  await answer("lea", spikeLee, await ask("tom", spikeLee), "accept");
+
+  const captain = (await getTeam("lea", cup, spikeLee)).json();
+  const player = (await getTeam("tom", cup, spikeLee)).json();
+  const outsider = (await getTeam("chloe", cup, spikeLee)).json();
+
+  expect(captain).toMatchObject({ paid: true });
+  expect(player).toMatchObject({ paid: true });
+  expect(captain).not.toHaveProperty("paidAt");
+  expect(player).not.toHaveProperty("paidAt");
+  expect(outsider).not.toHaveProperty("paid");
+  expect(outsider).not.toHaveProperty("paidAt");
+});
+
 test("never shows the requests to anyone but the captain", async () => {
   await ask("chloe", spikeLee);
   const tomId = await ask("tom", spikeLee);

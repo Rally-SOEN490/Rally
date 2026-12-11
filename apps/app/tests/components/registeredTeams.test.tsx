@@ -6,7 +6,12 @@ import { router } from "expo-router";
 import type { User } from "firebase/auth";
 import { RegisteredTeamsScreen } from "@/components/tournaments/teams/registeredTeamsScreen";
 import { ApiError, type RallyUser } from "@/lib/api";
-import { getRegisteredTeams, type TeamList, type TeamListDivision } from "@/lib/tournaments";
+import {
+  getRegisteredTeams,
+  setRegisteredTeamPaid,
+  type TeamList,
+  type TeamListDivision,
+} from "@/lib/tournaments";
 import { useSession } from "@/lib/session";
 import { fakeSession } from "../fake-session";
 
@@ -17,6 +22,7 @@ jest.mock("@/lib/session", () => ({ useSession: jest.fn() }));
 jest.mock("@/lib/tournaments", () => ({
   ...jest.requireActual("@/lib/tournaments"),
   getRegisteredTeams: jest.fn(),
+  setRegisteredTeamPaid: jest.fn(),
 }));
 
 // Co-ed B has 15 spots and two teams: "Sunbirds" (paid) and "Net Profits".
@@ -30,6 +36,7 @@ const coed: TeamListDivision = {
       id: "team1",
       name: "Sunbirds",
       paid: true,
+      paidAt: "2026-12-09T01:55:00.000Z",
       openToJoinRequests: true,
       players: [
         { id: "u1", displayName: "Maya T.", isCaptain: true },
@@ -59,7 +66,12 @@ const list = (overrides: Partial<TeamList>): TeamList => ({
 // What anyone but the organizer gets: the same teams, without `paid`.
 const forPlayer = list({
   isOrganizer: false,
-  divisions: [{ ...coed, teams: coed.teams.map(({ paid: _paid, ...team }) => team) }],
+  divisions: [
+    {
+      ...coed,
+      teams: coed.teams.map(({ paid: _paid, paidAt: _paidAt, ...team }) => team),
+    },
+  ],
 });
 
 const show = async (shown: TeamList) => {
@@ -71,6 +83,7 @@ const show = async (shown: TeamList) => {
 beforeEach(() => {
   jest.mocked(useSession).mockReturnValue(fakeSession({ user: {} as User }));
   jest.mocked(getRegisteredTeams).mockReset();
+  jest.mocked(setRegisteredTeamPaid).mockReset();
   jest.mocked(router.push).mockClear();
   jest.mocked(router.back).mockClear();
   jest.mocked(router.replace).mockClear();
@@ -127,6 +140,55 @@ it("shows the organizer which teams have paid", async () => {
 
   expect(screen.getByText("Paid")).toBeOnTheScreen();
   expect(screen.getByText("Unpaid")).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Mark Sunbirds as unpaid" })).toHaveStyle({
+    flexDirection: "row",
+    alignItems: "center",
+    flexShrink: 0,
+  });
+});
+
+it("lets the organizer mark an unpaid team paid after confirmation", async () => {
+  jest.mocked(setRegisteredTeamPaid).mockResolvedValue({
+    paid: true,
+    paidAt: "2026-12-09T02:00:00.000Z",
+  });
+  await show(list({}));
+
+  await userEvent.press(screen.getByRole("button", { name: "Mark Net Profits as paid" }));
+
+  expect(screen.getByTestId("paid status sheet")).toBeOnTheScreen();
+  expect(screen.getByRole("header", { name: "Mark “Net Profits” as paid?" })).toBeOnTheScreen();
+  expect(setRegisteredTeamPaid).not.toHaveBeenCalled();
+
+  await userEvent.press(screen.getByRole("button", { name: "Mark as paid" }));
+
+  expect(setRegisteredTeamPaid).toHaveBeenCalledWith(expect.anything(), "t1", "team2", true);
+  expect(screen.getByRole("button", { name: "Mark Net Profits as unpaid" })).toBeOnTheScreen();
+  expect(screen.queryByTestId("paid status sheet")).not.toBeOnTheScreen();
+  expect(router.push).not.toHaveBeenCalled();
+});
+
+it("lets the organizer cancel a paid-status change", async () => {
+  await show(list({}));
+
+  await userEvent.press(screen.getByRole("button", { name: "Mark Net Profits as paid" }));
+  await userEvent.press(screen.getByRole("button", { name: "Cancel" }));
+
+  expect(setRegisteredTeamPaid).not.toHaveBeenCalled();
+  expect(screen.queryByTestId("paid status sheet")).not.toBeOnTheScreen();
+  expect(screen.getByText("Unpaid")).toBeOnTheScreen();
+});
+
+it("shows when a paid team was marked paid before offering to undo it", async () => {
+  await show(list({}));
+
+  await userEvent.press(screen.getByRole("button", { name: "Mark Sunbirds as unpaid" }));
+
+  expect(screen.getByRole("header", { name: "Mark “Sunbirds” as unpaid?" })).toBeOnTheScreen();
+  expect(
+    screen.getByText(/It was marked paid on .*Use this if it was marked paid by mistake\./),
+  ).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Mark as unpaid" })).toBeOnTheScreen();
 });
 
 it("shows anyone else the teams but not who has paid", async () => {
@@ -135,6 +197,7 @@ it("shows anyone else the teams but not who has paid", async () => {
   expect(screen.getByText("Sunbirds")).toBeOnTheScreen();
   expect(screen.queryByText("Paid")).not.toBeOnTheScreen();
   expect(screen.queryByText("Unpaid")).not.toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: /Mark .* (paid|unpaid)/ })).not.toBeOnTheScreen();
 });
 
 it("opens a team's page", async () => {

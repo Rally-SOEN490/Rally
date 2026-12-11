@@ -20,6 +20,7 @@ const findTeam = (db: Database, tournamentId: string, teamId: string) =>
       id: true,
       name: true,
       divisionId: true,
+      paidAt: true,
       openToJoinRequests: true,
       members: {
         orderBy: [{ isCaptain: "desc" }, { joinedAt: "asc" }, { userId: "asc" }],

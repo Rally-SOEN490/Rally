@@ -54,6 +54,7 @@ const forPlayer: TeamPage = {
 // As seen by Alex, its captain, with two waiting requests.
 const forCaptain: TeamPage = {
   ...forPlayer,
+  paid: true,
   viewer: {
     isCaptain: true,
     isMember: true,
@@ -262,6 +263,47 @@ it("shows the captain the waiting requests with their messages", async () => {
   expect(screen.getByText("“Libero, free all day”")).toBeOnTheScreen();
   expect(screen.getByText("Tom G.")).toBeOnTheScreen();
   expect(screen.getByText("Alex D. (you)")).toBeOnTheScreen();
+});
+
+it("shows the captain their team's paid status read-only", async () => {
+  signedInAs("alex");
+  await show(forCaptain);
+
+  expect(screen.getByTestId("member-payment-summary")).toHaveStyle({
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  });
+  expect(screen.getByText("2 players · You're the captain")).toBeOnTheScreen();
+  expect(screen.getByText("Paid")).toBeOnTheScreen();
+  expect(screen.queryByText(/Marked paid on/)).not.toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: /paid status/i })).not.toBeOnTheScreen();
+});
+
+it("shows an ordinary player their own team's unpaid status read-only", async () => {
+  signedInAs("sam");
+  await show({
+    ...forPlayer,
+    paid: false,
+    viewer: { ...forPlayer.viewer, isMember: true, onATeamHere: true, canAskToJoin: false },
+  });
+
+  expect(screen.getByTestId("member-payment-summary")).toHaveStyle({
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  });
+  expect(screen.getByText("2 players · You're on this team")).toBeOnTheScreen();
+  expect(screen.getByText("Unpaid")).toBeOnTheScreen();
+  expect(screen.queryByText(/Marked paid on/)).not.toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: /paid status/i })).not.toBeOnTheScreen();
+});
+
+it("does not show another team's paid status to an outsider", async () => {
+  await show({ ...forPlayer, paid: true });
+
+  expect(screen.getByTestId("member-payment-summary")).toBeOnTheScreen();
+  expect(screen.queryByText("Paid")).not.toBeOnTheScreen();
 });
 
 it("hides the requests card when nobody is waiting", async () => {
