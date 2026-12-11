@@ -40,7 +40,7 @@ export type Teams = {
     tournamentId: string,
     teamId: string,
     paidAt: Date | null,
-  ) => Promise<{ count: number }>;
+  ) => Promise<{ count: number; paidAt: Date | null }>;
   // A player's waiting and declined join requests in a tournament, newest first.
   listRequestsOf: (tournamentId: string, userId: string) => Promise<MyJoinRequest[]>;
   // The teams a player is waiting to hear back from in a tournament.

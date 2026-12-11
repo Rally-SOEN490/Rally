@@ -33,6 +33,25 @@ const listByTournament = async (db: Database, tournamentId: string) => {
   }));
 };
 
+const setPaidAt = async (
+  db: Database,
+  tournamentId: string,
+  teamId: string,
+  paidAt: Date | null,
+) => {
+  const updated = await db.team.updateMany({
+    where: { id: teamId, tournamentId, ...(paidAt ? { paidAt: null } : {}) },
+    data: { paidAt },
+  });
+  if (updated.count > 0 || paidAt === null) return { count: updated.count, paidAt };
+
+  const team = await db.team.findFirst({
+    where: { id: teamId, tournamentId },
+    select: { paidAt: true },
+  });
+  return team ? { count: 1, paidAt: team.paidAt } : { count: 0, paidAt: null };
+};
+
 // The only place that reads and writes the teams and team_members tables.
 // Functions that take a transaction run inside the caller's.
 export const createTeamRepository = (db: Database) => ({
@@ -83,9 +102,9 @@ export const createTeamRepository = (db: Database) => ({
 
   listByTournament: (tournamentId: string) => listByTournament(db, tournamentId),
 
-  // Only update a team within the supplied tournament.
+  // Keep the original timestamp when an organizer marks an already-paid team again.
   setPaidAt: (tournamentId: string, teamId: string, paidAt: Date | null) =>
-    db.team.updateMany({ where: { id: teamId, tournamentId }, data: { paidAt } }),
+    setPaidAt(db, tournamentId, teamId, paidAt),
 
   // The teams of some divisions, in the order they signed up: only their id,
   // name and division (Game set up, RALLY-79).

@@ -125,7 +125,7 @@ const setTeamPaid = async (
   const paidAt = paid ? deps.now() : null;
   const result = await deps.teams.setPaidAt(tournament.id, teamId, paidAt);
   if (result.count === 0) throw httpError(404, "Team not found.");
-  return { paid, paidAt: paidAt?.toISOString() ?? null };
+  return { paid: result.paidAt !== null, paidAt: result.paidAt?.toISOString() ?? null };
 };
 
 // Runs `change` on the caller's own draft inside one transaction, then returns the result.

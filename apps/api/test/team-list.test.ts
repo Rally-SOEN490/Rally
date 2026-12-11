@@ -157,6 +157,17 @@ test("lets only the tournament organizer set and clear a team's paid status", as
   expect((await setPaid("Laval Volley", cup, netResults, true)).statusCode).toBe(403);
 });
 
+test("keeps the original paid timestamp when marking an already-paid team again", async () => {
+  const originalPaidAt = (await testDb.team.findUniqueOrThrow({ where: { id: spikeLee } })).paidAt;
+
+  const response = await setPaid("Verdun Volley", cup, spikeLee, true);
+  const storedTeam = await testDb.team.findUniqueOrThrow({ where: { id: spikeLee } });
+
+  expect(response.statusCode).toBe(200);
+  expect(response.json()).toEqual({ paid: true, paidAt: originalPaidAt!.toISOString() });
+  expect(storedTeam.paidAt).toEqual(originalPaidAt);
+});
+
 test("accepts only a paid boolean and requires a team in this tournament", async () => {
   const extraField = await app.inject({
     method: "PATCH",
