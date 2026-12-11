@@ -6,7 +6,7 @@ import {
   applyToBeOrganizer,
   decideApplication,
   getApplicationForReview,
-  getMyOrganizerApplication,
+  getMyOrganizerRequest,
   normalizeLink,
   reviewTokenFromHash,
 } from "@/lib/organizer-applications";
@@ -60,13 +60,25 @@ describe("reviewTokenFromHash", () => {
 });
 
 it("loads the person's latest request with their login", async () => {
-  respond(200, { application: null });
+  respond(200, { application: null, applicationsOpen: false });
 
-  await expect(getMyOrganizerApplication(user)).resolves.toBeNull();
+  await expect(getMyOrganizerRequest(user)).resolves.toEqual({
+    application: null,
+    applicationsOpen: false,
+  });
   expect(fetch).toHaveBeenCalledWith("http://localhost:3000/organizer-applications/me", {
     method: "GET",
     headers: { Authorization: "Bearer the-token" },
     body: undefined,
+  });
+});
+
+it("treats requests as open when an older API doesn't say", async () => {
+  respond(200, { application: null });
+
+  await expect(getMyOrganizerRequest(user)).resolves.toEqual({
+    application: null,
+    applicationsOpen: true,
   });
 });
 

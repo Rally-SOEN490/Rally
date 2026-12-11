@@ -19,8 +19,12 @@ export const styles = StyleSheet.create({
     left: 0,
     backgroundColor: "rgba(10, 20, 15, 0.45)",
   },
+  // Caps the sheet at 92% of the screen. On the sheet itself, 92% was measured
+  // against this wrapper, which is as tall as the sheet's content, so the sheet
+  // always came out shorter than its content and cut off its last button.
+  sheetFrame: { maxHeight: "92%" },
   sheet: {
-    maxHeight: "92%",
+    maxHeight: "100%",
     backgroundColor: "#ffffff",
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,

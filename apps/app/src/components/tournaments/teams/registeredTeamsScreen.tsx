@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { tournamentPaths } from "@/lib/organizer-tournaments";
+import { playerProfilePath } from "@/lib/player-profile";
 import { apiErrorMessage } from "@/lib/api";
 import {
   emptySpotsIn,
@@ -16,6 +17,7 @@ import {
   type TeamList,
   type TeamListDivision,
 } from "@/lib/tournaments";
+import { playerProfileCopy as profileCopy } from "@/translations/player-profile.en";
 import { tournamentCopy } from "@/translations/tournaments.en";
 import { GREEN } from "../styles";
 import { pageStyles } from "../page/pageStyles";
@@ -152,49 +154,6 @@ function PaidStatusActions({
   );
 }
 
-function TeamCardHeader({
-  number,
-  team,
-  onChangePaid,
-}: {
-  number: number;
-  team: RegisteredTeam;
-  onChangePaid: () => void;
-}) {
-  return (
-    <View style={teamStyles.teamHeader}>
-      <View style={teamStyles.teamHeaderMain}>
-        <View style={teamStyles.number}>
-          <Text style={teamStyles.numberText}>{number}</Text>
-        </View>
-        <Text style={teamStyles.teamName}>{team.name}</Text>
-        <Text style={teamStyles.playerCount}>{copy.players(team.players.length)}</Text>
-      </View>
-      {team.paid !== undefined && (
-        <PaidBadge paid={team.paid} teamName={team.name} onPress={onChangePaid} />
-      )}
-    </View>
-  );
-}
-
-function TeamPlayers({ team }: { team: RegisteredTeam }) {
-  return (
-    <View style={teamStyles.chips}>
-      {team.players.map((player) => (
-        <View
-          key={player.id}
-          style={[teamStyles.chip, player.isCaptain && teamStyles.captainChip]}
-          accessible
-          accessibilityLabel={player.isCaptain ? copy.captain(player.displayName) : undefined}
-        >
-          {player.isCaptain && <Ionicons name="shield-checkmark" size={13} color={GREEN} />}
-          <Text style={teamStyles.chipText}>{player.displayName}</Text>
-        </View>
-      ))}
-    </View>
-  );
-}
-
 function usePaymentConfirmation(
   team: RegisteredTeam,
   onSetPaid: (teamId: string, paid: boolean) => Promise<void>,
@@ -228,8 +187,64 @@ function usePaymentConfirmation(
   return { saving, error, pendingPaid, confirmChange, closeSheet, openSheet };
 }
 
-// A numbered team card with its players as chips, the captain first. Opens the
-// team's page (RALLY-46).
+function TeamCardHeader({
+  tournamentId,
+  team,
+  number,
+  onChangePaid,
+}: {
+  tournamentId: string;
+  team: RegisteredTeam;
+  number: number;
+  onChangePaid: () => void;
+}) {
+  return (
+    <View style={teamStyles.teamHeader}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint={copy.openTeam(team.name)}
+        onPress={() => router.push(tournamentPaths.team(tournamentId, team.id))}
+        hitSlop={{ top: 14, left: 14, right: 14, bottom: 5 }}
+        style={({ pressed }) => [teamStyles.teamHeaderMain, pressed && pageStyles.pressed]}
+      >
+        <View style={teamStyles.number}>
+          <Text style={teamStyles.numberText}>{number}</Text>
+        </View>
+        <Text style={teamStyles.teamName}>{team.name}</Text>
+        <Text style={teamStyles.playerCount}>{copy.players(team.players.length)}</Text>
+      </Pressable>
+      {team.paid !== undefined && (
+        <PaidBadge paid={team.paid} teamName={team.name} onPress={onChangePaid} />
+      )}
+    </View>
+  );
+}
+
+function TeamPlayers({ team, accountId }: { team: RegisteredTeam; accountId?: string }) {
+  return (
+    <View style={teamStyles.chips}>
+      {team.players.map((player) => (
+        <Pressable
+          key={player.id}
+          accessibilityRole="link"
+          accessibilityLabel={player.isCaptain ? copy.captain(player.displayName) : undefined}
+          accessibilityHint={profileCopy.openProfile(player.displayName)}
+          onPress={() => router.push(playerProfilePath(player.id, accountId))}
+          style={({ pressed }) => [
+            teamStyles.chip,
+            player.isCaptain && teamStyles.captainChip,
+            pressed && pageStyles.pressed,
+          ]}
+        >
+          {player.isCaptain && <Ionicons name="shield-checkmark" size={13} color={GREEN} />}
+          <Text style={teamStyles.chipText}>{player.displayName}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+// The heading opens the team page; player chips open their profiles.
 function TeamCard({
   tournamentId,
   team,
@@ -241,20 +256,19 @@ function TeamCard({
   number: number;
   onSetPaid: (teamId: string, paid: boolean) => Promise<void>;
 }) {
+  const { account } = useSession();
   const { saving, error, pendingPaid, confirmChange, closeSheet, openSheet } =
     usePaymentConfirmation(team, onSetPaid);
-  const openTeam = () => router.push(tournamentPaths.team(tournamentId, team.id));
 
   return (
-    <Pressable
-      testID={`team-card-${team.id}`}
-      accessibilityRole="button"
-      accessibilityHint={copy.openTeam(team.name)}
-      onPress={openTeam}
-      style={({ pressed }) => [teamStyles.card, pressed && pageStyles.pressed]}
-    >
-      <TeamCardHeader number={number} team={team} onChangePaid={openSheet} />
-      <TeamPlayers team={team} />
+    <View style={teamStyles.card}>
+      <TeamCardHeader
+        tournamentId={tournamentId}
+        team={team}
+        number={number}
+        onChangePaid={openSheet}
+      />
+      <TeamPlayers team={team} accountId={account?.id} />
       {pendingPaid !== null && (
         <PaidStatusSheet
           teamName={team.name}
@@ -266,7 +280,7 @@ function TeamCard({
           onConfirm={confirmChange}
         />
       )}
-    </Pressable>
+    </View>
   );
 }
 

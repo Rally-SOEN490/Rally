@@ -6,13 +6,25 @@ import type { RallyUser } from "@/lib/api";
 import { SocialLinks } from "./socialLinks";
 import { sharedStyles } from "./styles";
 
-function ThoughtBubble({
+// The player's thought above their photo. With onPress it's their own, which
+// they can tap to edit; without it, another player's, shown in full.
+export function ThoughtBubble({
   thoughtText,
   onPress,
 }: {
   thoughtText?: string | null;
-  onPress: () => void;
+  onPress?: () => void;
 }) {
+  const bubble = (
+    <View style={styles.thoughtBubble}>
+      <Text numberOfLines={onPress ? 3 : undefined} style={styles.thoughtBubbleText}>
+        {thoughtText || "Your thought"}
+      </Text>
+      <View style={styles.thoughtBubbleTail} />
+      <View style={styles.thoughtBubbleTailDot} />
+    </View>
+  );
+  if (!onPress) return <View style={styles.thoughtBubbleButton}>{bubble}</View>;
   return (
     <Pressable
       accessibilityRole="button"
@@ -20,19 +32,41 @@ function ThoughtBubble({
       onPress={onPress}
       style={styles.thoughtBubbleButton}
     >
-      <View style={styles.thoughtBubble}>
-        <Text numberOfLines={3} style={styles.thoughtBubbleText}>
-          {thoughtText || "Your thought"}
-        </Text>
-        <View style={styles.thoughtBubbleTail} />
-        <View style={styles.thoughtBubbleTailDot} />
-      </View>
+      {bubble}
     </Pressable>
   );
 }
 
-// The profile photo, or a silhouette when there isn't one. With a photo, a tap
-// opens the photo options; without one, it goes straight to the library.
+// The profile photo, or a silhouette when there isn't one.
+export function ProfileAvatar({
+  photoUrl,
+  photoLabel,
+}: {
+  photoUrl?: string | null;
+  photoLabel?: string;
+}) {
+  return (
+    <View
+      style={[styles.avatarBadge, photoUrl ? styles.avatarBadgeWithPhoto : styles.avatarBadgeEmpty]}
+    >
+      {photoUrl ? (
+        <Image
+          source={{ uri: photoUrl }}
+          accessibilityLabel={photoLabel}
+          style={styles.profilePhoto}
+        />
+      ) : (
+        <View style={styles.avatarSilhouette}>
+          <View style={styles.avatarHead} />
+          <View style={styles.avatarBody} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+// The player's own photo or silhouette. With a photo, a tap opens the photo
+// options; without one, it goes straight to the library.
 function AvatarPicker({
   photoUrl,
   saving,
@@ -52,21 +86,7 @@ function AvatarPicker({
       disabled={saving}
       style={styles.avatarPicker}
     >
-      <View
-        style={[
-          styles.avatarBadge,
-          photoUrl ? styles.avatarBadgeWithPhoto : styles.avatarBadgeEmpty,
-        ]}
-      >
-        {photoUrl ? (
-          <Image source={{ uri: photoUrl }} style={styles.profilePhoto} />
-        ) : (
-          <View style={styles.avatarSilhouette}>
-            <View style={styles.avatarHead} />
-            <View style={styles.avatarBody} />
-          </View>
-        )}
-      </View>
+      <ProfileAvatar photoUrl={photoUrl} />
       <View style={styles.photoActionBadge}>
         <Text style={styles.photoActionIcon}>{photoUrl ? "✎" : "📷"}</Text>
       </View>
@@ -74,7 +94,7 @@ function AvatarPicker({
   );
 }
 
-function LookingForTeamBadge() {
+export function LookingForTeamBadge() {
   return (
     <View testID="looking-for-team-badge" style={styles.lookingBadge}>
       <View style={styles.lookingDot} />

@@ -5,6 +5,8 @@ import { router } from "expo-router";
 import * as Linking from "expo-linking";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import type { RallyUser } from "@/lib/api";
+import { socialHandle } from "@/lib/player-profile";
+import { playerProfileCopy as profileCopy } from "@/translations/player-profile.en";
 
 const InstagramLogo = () => (
   <View style={styles.instagramLogo}>
@@ -68,11 +70,64 @@ export function SocialLinks({ account }: { account: RallyUser | null | undefined
   );
 }
 
+// Another player's links: only the accounts they connected, each with its
+// username when the link has one. None connected, nothing shows.
+export function PlayerSocialLinks({
+  instagramUrl,
+  facebookUrl,
+}: {
+  instagramUrl: string | null;
+  facebookUrl: string | null;
+}) {
+  const links = [
+    { name: "Instagram", url: instagramUrl, Logo: InstagramLogo },
+    { name: "Facebook", url: facebookUrl, Logo: FacebookLogo },
+  ].filter((link): link is typeof link & { url: string } => !!link.url);
+  if (links.length === 0) return null;
+  return (
+    <View style={[styles.socialLinks, styles.playerSocialLinks]}>
+      {links.map(({ name, url, Logo }) => {
+        const handle = socialHandle(url);
+        return (
+          <Pressable
+            key={name}
+            accessibilityRole="link"
+            accessibilityLabel={profileCopy.socialLink(name, handle)}
+            onPress={() => void openSocialLink(name, url)}
+            style={({ pressed }) => [styles.socialLink, pressed && styles.socialLinkPressed]}
+          >
+            <Logo />
+            <View style={styles.socialLinkLabels}>
+              <Text style={styles.socialLinkText}>{name}</Text>
+              {handle && (
+                <Text numberOfLines={1} style={styles.socialLinkStatus}>
+                  @{handle}
+                </Text>
+              )}
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   socialLinks: {
     flexDirection: "row",
     gap: 10,
     marginTop: 12,
+  },
+  // Long usernames wrap the cards onto two lines instead of off the screen.
+  playerSocialLinks: {
+    flexWrap: "wrap",
+    justifyContent: "center",
+  },
+  socialLinkPressed: {
+    opacity: 0.7,
+  },
+  socialLinkLabels: {
+    flexShrink: 1,
   },
   socialLink: {
     flexDirection: "row",

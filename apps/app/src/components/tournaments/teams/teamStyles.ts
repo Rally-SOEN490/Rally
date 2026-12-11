@@ -120,6 +120,7 @@ export const teamStyles = StyleSheet.create({
   avatarText: { fontSize: 12.5, fontWeight: "700", color: GREEN },
   avatarMeText: { color: LIME },
   personText: { flex: 1, minWidth: 0, gap: 2 },
+  requester: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10 },
   personName: { fontSize: 15, fontWeight: "600", color: INK },
   message: { fontSize: 12.5, color: MUTED },
   paymentStatusRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },

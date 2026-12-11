@@ -7,7 +7,7 @@ import { OrganizerApplicationSheet } from "@/components/organizer/applicationShe
 import { ApiError } from "@/lib/api";
 import {
   applyToBeOrganizer,
-  getMyOrganizerApplication,
+  getMyOrganizerRequest,
   type OrganizerApplication,
 } from "@/lib/organizer-applications";
 import { useSession } from "@/lib/session";
@@ -19,7 +19,7 @@ jest.mock("@/lib/session", () => ({ useSession: jest.fn() }));
 jest.mock("@/lib/organizer-applications", () => ({
   ...jest.requireActual("@/lib/organizer-applications"),
   applyToBeOrganizer: jest.fn(),
-  getMyOrganizerApplication: jest.fn(),
+  getMyOrganizerRequest: jest.fn(),
 }));
 
 const user = { email: "sam@example.com" } as User;
@@ -38,9 +38,15 @@ const application = (changes: Partial<OrganizerApplication> = {}): OrganizerAppl
   ...changes,
 });
 
+// What GET /organizer-applications/me answers. Applications are open unless a test says otherwise.
+const mine = (latest: OrganizerApplication | null, applicationsOpen = true) => ({
+  application: latest,
+  applicationsOpen,
+});
+
 beforeEach(() => {
   jest.mocked(useSession).mockReturnValue(fakeSession({ user, reloadAccount }));
-  jest.mocked(getMyOrganizerApplication).mockResolvedValue(null);
+  jest.mocked(getMyOrganizerRequest).mockResolvedValue(mine(null));
 });
 
 const openSheet = () => render(<OrganizerApplicationSheet visible onClose={onClose} />);
@@ -57,7 +63,7 @@ it("shows nothing while closed", async () => {
   await render(<OrganizerApplicationSheet visible={false} onClose={onClose} />);
 
   expect(screen.queryByText("Become an organizer")).not.toBeOnTheScreen();
-  expect(getMyOrganizerApplication).not.toHaveBeenCalled();
+  expect(getMyOrganizerRequest).not.toHaveBeenCalled();
 });
 
 it("shows the form to a player who never applied", async () => {
@@ -112,7 +118,7 @@ it("asks for a real web address before sending", async () => {
 });
 
 it("shows a pending request with what was sent", async () => {
-  jest.mocked(getMyOrganizerApplication).mockResolvedValue(application());
+  jest.mocked(getMyOrganizerRequest).mockResolvedValue(mine(application()));
   await openSheet();
 
   expect(await screen.findByText("Request sent")).toBeOnTheScreen();
@@ -122,8 +128,8 @@ it("shows a pending request with what was sent", async () => {
 
 it("shows why a request was denied and starts a new one from it", async () => {
   jest
-    .mocked(getMyOrganizerApplication)
-    .mockResolvedValue(application({ status: "DENIED", denyReason: "Add past events." }));
+    .mocked(getMyOrganizerRequest)
+    .mockResolvedValue(mine(application({ status: "DENIED", denyReason: "Add past events." })));
   await openSheet();
 
   expect(await screen.findByText("Your request was denied")).toBeOnTheScreen();
@@ -136,15 +142,52 @@ it("shows why a request was denied and starts a new one from it", async () => {
 });
 
 it("lets the player send an expired request again", async () => {
-  jest.mocked(getMyOrganizerApplication).mockResolvedValue(application({ status: "EXPIRED" }));
+  jest.mocked(getMyOrganizerRequest).mockResolvedValue(mine(application({ status: "EXPIRED" })));
   await openSheet();
 
   expect(await screen.findByText("Your request expired")).toBeOnTheScreen();
   expect(screen.getByRole("button", { name: "Send a new request" })).toBeOnTheScreen();
 });
 
+// Without a Resend key or EMAIL_DELIVERY=log, the API doesn't take requests.
+it("says requests are paused instead of showing the form when the server isn't taking them", async () => {
+  jest.mocked(getMyOrganizerRequest).mockResolvedValue(mine(null, false));
+  await openSheet();
+
+  expect(await screen.findByText("Requests are paused")).toBeOnTheScreen();
+  expect(
+    screen.getByText("Rally isn't taking organizer requests right now. Try again later."),
+  ).toBeOnTheScreen();
+  expect(screen.queryByLabelText("What do you organize?")).not.toBeOnTheScreen();
+
+  await userEvent.press(screen.getByRole("button", { name: "Done" }));
+  expect(onClose).toHaveBeenCalled();
+});
+
+it("shows a denied request but no way to send a new one while requests are paused", async () => {
+  jest
+    .mocked(getMyOrganizerRequest)
+    .mockResolvedValue(
+      mine(application({ status: "DENIED", denyReason: "Add past events." }), false),
+    );
+  await openSheet();
+
+  expect(await screen.findByText("Your request was denied")).toBeOnTheScreen();
+  expect(screen.getByText("Requests are paused")).toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "Send a new request" })).not.toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Done" })).toBeOnTheScreen();
+});
+
+it("still shows a pending request while requests are paused", async () => {
+  jest.mocked(getMyOrganizerRequest).mockResolvedValue(mine(application(), false));
+  await openSheet();
+
+  expect(await screen.findByText("Request sent")).toBeOnTheScreen();
+  expect(screen.queryByText("Requests are paused")).not.toBeOnTheScreen();
+});
+
 it("reloads the account after an approval, so organizer tools appear", async () => {
-  jest.mocked(getMyOrganizerApplication).mockResolvedValue(application({ status: "APPROVED" }));
+  jest.mocked(getMyOrganizerRequest).mockResolvedValue(mine(application({ status: "APPROVED" })));
   await openSheet();
   expect(await screen.findByText("You're an organizer")).toBeOnTheScreen();
 
@@ -166,7 +209,7 @@ it("doesn't reload the account when closing without an approval", async () => {
 
 it("offers to try again when the request can't be loaded", async () => {
   jest
-    .mocked(getMyOrganizerApplication)
+    .mocked(getMyOrganizerRequest)
     .mockRejectedValueOnce(new ApiError(0, "Can't reach the Rally server."));
   await openSheet();
   expect(await screen.findByText("Can't reach the Rally server.")).toBeOnTheScreen();
