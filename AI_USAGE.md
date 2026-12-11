@@ -18,6 +18,14 @@ Tools named in Rally's acknowledgments so far. Add any other tool you used.
 
 ## Tooling contributions
 
+### RALLY-296: staging containers
+
+Issue [#440](https://github.com/Rally-SOEN490/Rally/issues/440) follows the [RALLY-150 staging investigation (#172)](https://github.com/Rally-SOEN490/Rally/issues/172). OpenAI Codex generated the staging `Dockerfile`, Nginx configuration, Docker ignore rules, build workflow, and supporting documentation in `4191776` for [PR #441](https://github.com/Rally-SOEN490/Rally/pull/441). The contributor declared the container configuration 50% or more AI-generated. Codex addressed review feedback by adding pull request builds with placeholder web configuration, updating the web build to Node 24, pinning the base images, and running build and container checks.
+
+The contributor confirmed that `69b5d60` (gitlink removal) and `6172106` (`.gitignore` update) had no AI assistance. All three published commit messages lack the acknowledgment line and issue reference checked by Rally's AI checklist.
+
+Verification: local Linux AMD64 builds passed for `migrations`, `runtime`, and `web` using the committed lockfiles. The migration image applied all 32 migrations to a disposable PostgreSQL 17 database. The API and web containers passed their Docker health checks. `nginx -t` passed and Nginx served the exported Expo index. Local workflow checks covered the target matrix, triggers, archive conditions, and public configuration validation with complete, missing, and whitespace-only values. The revised workflow's GitHub execution and staging deployment remain pending.
+
 ### RALLY-149: pull request quality checks
 
 Issue: [#171](https://github.com/Rally-SOEN490/Rally/issues/171). Pull request: [#263](https://github.com/Rally-SOEN490/Rally/pull/263). The new ESLint configurations, quality workflow, and shared Home/Search navigation renderer are 50% or more AI-generated. OpenAI Codex wrote the configuration, scripts, workflow, and CI documentation, and ran Prettier to establish a passing formatting baseline. Existing source-file declarations were preserved or normalized from their stated levels; missing historical levels remain for the original contributors to declare rather than being guessed. CI/configuration is recorded here separately because rubric §1 excludes it from substantive features.

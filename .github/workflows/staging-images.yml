@@ -1,0 +1,94 @@
+# Copyright (c) 2026 Rally. All rights reserved.
+# AI contribution: 50% or more AI-generated
+
+name: Staging images
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build staging image (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: runtime
+            image: rally-api
+          - target: web
+            image: rally-web
+          - target: migrations
+            image: rally-api-migrations
+    env:
+      # PRs can build without access to staging configuration.
+      EXPO_PUBLIC_API_URL: ${{ github.event_name == 'pull_request' && 'https://rally-api-ci.invalid' || vars.EXPO_PUBLIC_API_URL }}
+      EXPO_PUBLIC_FIREBASE_API_KEY: ${{ github.event_name == 'pull_request' && 'ci-placeholder' || vars.EXPO_PUBLIC_FIREBASE_API_KEY }}
+      EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ github.event_name == 'pull_request' && 'rally-ci.invalid' || vars.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+      EXPO_PUBLIC_FIREBASE_PROJECT_ID: ${{ github.event_name == 'pull_request' && 'rally-ci' || vars.EXPO_PUBLIC_FIREBASE_PROJECT_ID }}
+      EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ github.event_name == 'pull_request' && 'rally-ci.invalid' || vars.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+      EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ github.event_name == 'pull_request' && '000000000000' || vars.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
+      EXPO_PUBLIC_FIREBASE_APP_ID: ${{ github.event_name == 'pull_request' && 'ci-placeholder' || vars.EXPO_PUBLIC_FIREBASE_APP_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate staging web configuration
+        if: matrix.target == 'web'
+        shell: bash
+        run: |
+          node <<'NODE'
+          const missing = Object.keys(process.env)
+            .filter(key => key.startsWith('EXPO_PUBLIC_') && !process.env[key].trim());
+          if (missing.length) {
+            for (const key of missing) {
+              console.error(`::error::Set the staging repository variable ${key} in Settings > Secrets and variables > Actions > Variables.`);
+            }
+            process.exit(1);
+          }
+          NODE
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          target: ${{ matrix.target }}
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: ${{ matrix.image }}:${{ github.sha }}
+          cache-from: type=gha,scope=staging-${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=staging-${{ matrix.target }}
+          build-args: |
+            EXPO_PUBLIC_API_URL=${{ env.EXPO_PUBLIC_API_URL }}
+            EXPO_PUBLIC_FIREBASE_API_KEY=${{ env.EXPO_PUBLIC_FIREBASE_API_KEY }}
+            EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=${{ env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+            EXPO_PUBLIC_FIREBASE_PROJECT_ID=${{ env.EXPO_PUBLIC_FIREBASE_PROJECT_ID }}
+            EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET=${{ env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+            EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=${{ env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
+            EXPO_PUBLIC_FIREBASE_APP_ID=${{ env.EXPO_PUBLIC_FIREBASE_APP_ID }}
+      - name: Validate web server configuration
+        if: matrix.target == 'web'
+        env:
+          IMAGE: ${{ matrix.image }}:${{ github.sha }}
+        run: docker run --rm "$IMAGE" -t
+      - name: Export image
+        if: github.event_name != 'pull_request'
+        env:
+          IMAGE: ${{ matrix.image }}:${{ github.sha }}
+        run: docker save --output "$RUNNER_TEMP/image.tar" "$IMAGE"
+      - name: Upload image archive
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.image }}-${{ github.sha }}
+          path: ${{ runner.temp }}/image.tar
+          if-no-files-found: error
+          retention-days: 7
