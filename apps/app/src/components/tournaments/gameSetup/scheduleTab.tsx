@@ -350,6 +350,14 @@ function Loading({
   );
 }
 
+// Why Generate is off, if it is.
+const blockerOf = (division: DivisionSummary, options: ScheduleOptions) => {
+  if (!division.ready)
+    return division.notReadyReason === "CROSS_POOL" ? copy.crossPoolNotReady : copy.notReady;
+  const dayProblem = daysProblem(options.days);
+  return dayProblem ? copy[dayProblem] : null;
+};
+
 type Props = {
   id: string;
   divisionId: string;
@@ -380,14 +388,7 @@ export function ScheduleTab({ id, divisionId, header, saved }: Props) {
   const schedule = loaded.page;
   const division = schedule.divisions.find((d) => d.id === divisionId)!;
   const proposed = !!schedule.schedule && division.ready;
-  const dayProblem = daysProblem(options.days);
-  const blocker = !division.ready
-    ? division.notReadyReason === "CROSS_POOL"
-      ? copy.crossPoolNotReady
-      : copy.notReady
-    : dayProblem
-      ? copy[dayProblem]
-      : null;
+  const blocker = blockerOf(division, options);
   return (
     <SafeAreaView edges={["top"]} style={pageStyles.screen}>
       <ScrollView ref={scroll} contentContainerStyle={pageStyles.content}>
