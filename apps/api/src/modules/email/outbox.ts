@@ -47,6 +47,19 @@ export const createEmailOutbox = (db: Database) => ({
       data: { nextAttemptAt, lockedUntil: null, lastError: error },
     }),
 
+  // Gives up on every unsent email created before `cutoff`: marks it failed and
+  // clears its body. Skips an email a sender is working on right now.
+  failUnsentBefore: (cutoff: Date, now: Date, error: string) =>
+    db.emailOutbox.updateMany({
+      where: {
+        sentAt: null,
+        failedAt: null,
+        createdAt: { lt: cutoff },
+        OR: [{ lockedUntil: null }, { lockedUntil: { lt: now } }],
+      },
+      data: { failedAt: now, body: null, lockedUntil: null, lastError: error },
+    }),
+
   markFailed: (id: string, now: Date, error: string) =>
     db.emailOutbox.update({
       where: { id },

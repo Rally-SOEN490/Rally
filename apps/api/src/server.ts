@@ -9,18 +9,23 @@ import { firebaseTokenVerifier } from "./auth.ts";
 import { loadConfig } from "./config.ts";
 import { connectDatabase } from "./db.ts";
 import { createEmailOutbox } from "./modules/email/outbox.ts";
-import { createEmailSender, logTransport, resendTransport } from "./modules/email/sender.ts";
+import { createEmailSender, emailTransport } from "./modules/email/sender.ts";
+import { reviewLinkLifetimeMs } from "./modules/organizer-applications/review-link.ts";
 import { createProfilePhotoStorage } from "./modules/users/photo-storage.ts";
 
 const config = loadConfig(process.env);
 const db = connectDatabase(config.databaseUrl);
 const photos = config.r2 ? createProfilePhotoStorage(config.r2) : undefined;
 
+// Without a Resend key or EMAIL_DELIVERY=log there is no transport: nothing is
+// sent or printed, and organizer applications are turned off below.
+const transport = emailTransport(config.email, console.log);
 const emails = createEmailSender({
   outbox: createEmailOutbox(db),
-  transport: config.email.resendApiKey
-    ? resendTransport(config.email.resendApiKey, config.email.from)
-    : logTransport(console.log),
+  transport,
+  // Even with no transport, emails older than a review link are given up on,
+  // so their links are cleared and never sent after they expire.
+  maxAgeMs: reviewLinkLifetimeMs,
   onError: (id, error) => app.log.warn({ emailId: id, err: error }, "Email not sent; will retry"),
 });
 const deliverEmails = () =>
@@ -33,6 +38,7 @@ const app = await buildApp({
   photos,
   logger: true,
   organizerApplications: {
+    open: transport !== null,
     reviewerEmails: config.organizerReviewerEmails,
     appUrl: config.appUrl,
     onEmailsQueued: deliverEmails,
@@ -41,12 +47,17 @@ const app = await buildApp({
 
 if (config.organizerReviewerEmails.length === 0)
   app.log.warn("ORGANIZER_REVIEWER_EMAILS is empty: nobody is emailed organizer applications.");
-if (!config.email.resendApiKey)
+if (config.email.delivery === "log")
   app.log.warn(
-    "RESEND_API_KEY is not set: emails, including review links, are printed here instead of sent. Local development only.",
+    "EMAIL_DELIVERY=log: emails, including review links, are printed here instead of sent. Local development only.",
+  );
+if (config.email.delivery === "off")
+  app.log.warn(
+    "Organizer applications are turned off: no email can go out. Set RESEND_API_KEY to send emails, or EMAIL_DELIVERY=log in your own .env to print them here.",
   );
 
-// Retries emails that failed and sends any left over from before a restart.
+// Retries emails that failed, sends any left over from before a restart, and
+// gives up on old ones.
 const emailTimer = setInterval(deliverEmails, 30_000);
 deliverEmails();
 

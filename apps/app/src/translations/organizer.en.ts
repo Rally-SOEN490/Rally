@@ -37,6 +37,9 @@ export const organizerCopy = {
     deniedNoReason: "No reason was given. You can change your request and send it again.",
     expiredTitle: "Your request expired",
     expiredMessage: "Nobody reviewed it in time. You can send it again.",
+    // When the server can't email reviewers, it doesn't take new requests.
+    pausedTitle: "Requests are paused",
+    pausedMessage: "Rally isn't taking organizer requests right now. Try again later.",
     done: "Done",
   },
 

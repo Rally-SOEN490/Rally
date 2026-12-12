@@ -7,9 +7,15 @@ import type { SearchFonts } from "@/lib/search-fonts";
 import { PlayerCard } from "@/components/playerCard";
 import { searchCopy as copy } from "@/translations/search.en";
 import { playerFilterCopy } from "@/translations/player-filters.en";
-import { emptyPlayerFilters, filterPlayers, playerFilterCount } from "@/lib/player-filters";
+import type { InterestCategory } from "@/lib/interests";
+import {
+  emptyPlayerFilters,
+  filterPlayers,
+  matchingInterestLabels,
+  playerFilterCount,
+} from "@/lib/player-filters";
 import type { PlayerFilters, PlayerSort } from "@/lib/player-filters";
-import { PLAYER_POSITIONS, PROFILE_FORMATS } from "@/lib/player-preferences";
+import { interestLabel } from "@/lib/player-preferences";
 import type { SavedInterests } from "@/lib/player-preferences";
 
 type Props = {
@@ -24,6 +30,8 @@ type Props = {
   filters?: PlayerFilters;
   sort?: PlayerSort;
   viewerInterests?: SavedInterests;
+  // Opens a player's profile, from their name or View profile.
+  onOpenPlayer?: (id: string) => void;
 };
 
 function Message({
@@ -65,6 +73,7 @@ export function PlayerDirectory({
   filters = emptyPlayerFilters(),
   sort = "recommended",
   viewerInterests,
+  onOpenPlayer,
 }: Props) {
   const visible = filterPlayers(players, query, filters, sort, viewerInterests);
   if (loading) return <Message title={copy.loading} loading />;
@@ -86,13 +95,8 @@ export function PlayerDirectory({
           key={player.id}
           player={cardData(player)}
           fonts={fonts}
-          highlightedFormat={
-            PROFILE_FORMATS.find(
-              (format) =>
-                player.interests?.formats.includes(format.key) &&
-                format.filters.some((tag) => filters.interests.includes(tag)),
-            )?.label
-          }
+          onViewProfile={onOpenPlayer}
+          highlighted={matchingInterestLabels(player.interests, filters)}
         />
       ))}
       <Text style={[styles.availability, { fontFamily: fonts.regular }]}>
@@ -102,16 +106,16 @@ export function PlayerDirectory({
   );
 }
 
+// The player's interests as labels, in every category, for the card's chips.
 function cardData(player: RallyPlayer) {
-  const formats = (player.interests?.formats ?? []).map(
-    (key) => PROFILE_FORMATS.find((option) => option.key === key)?.label ?? key,
-  );
+  const labels = (category: InterestCategory) =>
+    (player.interests?.[category] ?? []).map((key) => interestLabel(category, key));
   return {
     ...player,
-    positions: (player.interests?.positions ?? []).map(
-      (key) => PLAYER_POSITIONS.find((option) => option.key === key)?.label ?? key,
-    ),
-    formats,
+    formats: labels("formats"),
+    positions: labels("positions"),
+    clubs: labels("clubs"),
+    other: labels("other"),
   };
 }
 

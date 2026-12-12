@@ -217,6 +217,61 @@ test("saves the application without emails when no reviewers are set", async () 
   await quietApp.close();
 });
 
+// Without a Resend key or EMAIL_DELIVERY=log, server.ts turns applications off:
+// no review link is created, so none can be printed or sent.
+test("refuses new applications when they are turned off", async () => {
+  const closedApp = await buildApp({
+    db: testDb,
+    verifyIdToken: fakeVerifyIdToken,
+    corsOrigins: [],
+    organizerApplications: { open: false, reviewerEmails, appUrl: "https://rally.test" },
+  });
+  await register("alice");
+
+  const response = await closedApp.inject({
+    method: "POST",
+    url: "/organizer-applications",
+    headers: authHeader("alice"),
+    payload: sampleApplication,
+  });
+  const mine = await closedApp.inject({
+    method: "GET",
+    url: "/organizer-applications/me",
+    headers: authHeader("alice"),
+  });
+
+  expect(response.statusCode).toBe(503);
+  expect(response.json()).toEqual({
+    message: "Rally isn't taking organizer requests right now. Try again later.",
+  });
+  expect(await storedApplications()).toEqual([]);
+  expect(await testDb.emailOutbox.count()).toBe(0);
+  expect(mine.json()).toEqual({ application: null, applicationsOpen: false });
+  await closedApp.close();
+});
+
+test("still decides an application sent before applications were turned off", async () => {
+  await register("alice");
+  await apply("alice");
+  const token = await reviewTokenFrom(testDb);
+  const closedApp = await buildApp({
+    db: testDb,
+    verifyIdToken: fakeVerifyIdToken,
+    corsOrigins: [],
+    organizerApplications: { open: false, reviewerEmails, appUrl: "https://rally.test" },
+  });
+
+  const response = await closedApp.inject({
+    method: "POST",
+    url: "/organizer-applications/review/decision",
+    payload: { token, decision: "approve" },
+  });
+
+  expect(response.statusCode).toBe(200);
+  expect(response.json().status).toBe("APPROVED");
+  await closedApp.close();
+});
+
 // ---------- GET /organizer-applications/me ----------
 test("returns null before the player applies", async () => {
   await register("alice");
@@ -224,7 +279,7 @@ test("returns null before the player applies", async () => {
   const response = await latest("alice");
 
   expect(response.statusCode).toBe(200);
-  expect(response.json()).toEqual({ application: null });
+  expect(response.json()).toEqual({ application: null, applicationsOpen: true });
 });
 
 test("returns the player's latest application, not someone else's", async () => {
@@ -239,7 +294,7 @@ test("returns the player's latest application, not someone else's", async () => 
 
   const response = await latest("alice");
 
-  expect(response.json()).toEqual({ application: newest });
+  expect(response.json()).toEqual({ application: newest, applicationsOpen: true });
 });
 
 test("shows a pending application as expired once its link ran out", async () => {

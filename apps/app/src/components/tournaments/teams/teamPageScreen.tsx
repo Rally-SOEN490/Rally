@@ -2,14 +2,17 @@
 // AI contribution: 50% or more AI-generated
 
 import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { tournamentPaths } from "@/lib/organizer-tournaments";
+import { playerProfilePath } from "@/lib/player-profile";
 import { useSession } from "@/lib/session";
 import { getTeamPage, type TeamPage, type TeamPlayer } from "@/lib/tournaments";
+import { playerProfileCopy as profileCopy } from "@/translations/player-profile.en";
 import { tournamentCopy } from "@/translations/tournaments.en";
-import { GREEN } from "../styles";
+import { GREEN, MUTED } from "../styles";
 import { pageStyles } from "../page/pageStyles";
 import { AskToJoinSheet } from "./askToJoinSheet";
 import { Avatar } from "./avatar";
@@ -27,6 +30,27 @@ const summary = (team: TeamPage) => {
   if (team.viewer.isMember) return `${count} · ${copy.youreOnIt}`;
   return count;
 };
+
+function PaymentStatus({ team }: { team: TeamPage }) {
+  if (!team.viewer.isMember || team.paid === undefined) return null;
+  return (
+    <View style={[teamStyles.badge, team.paid ? teamStyles.paidBadge : teamStyles.unpaidBadge]}>
+      {team.paid && <Ionicons name="checkmark" size={13} color="#2f7d46" />}
+      <Text style={[teamStyles.badgeText, team.paid ? teamStyles.paidText : teamStyles.unpaidText]}>
+        {team.paid ? copy.paid : copy.unpaid}
+      </Text>
+    </View>
+  );
+}
+
+function TeamSummary({ team }: { team: TeamPage }) {
+  return (
+    <View testID="member-payment-summary" style={teamStyles.paymentStatusRow}>
+      <Text style={[teamStyles.subtitle, teamStyles.paymentSummaryText]}>{summary(team)}</Text>
+      <PaymentStatus team={team} />
+    </View>
+  );
+}
 
 // The captain can remove anyone but themselves until the roster locks.
 function RemoveButton({ player, onPress }: { player: TeamPlayer; onPress: () => void }) {
@@ -59,17 +83,27 @@ function Roster({
       </Text>
       {team.players.map((player, index) => {
         const isMe = player.id === myId;
+        // The player opens their profile; the captain's Remove sits beside
+        // it, not inside, so screen readers can reach both.
         return (
           <View key={player.id} style={[teamStyles.personRow, index > 0 && teamStyles.divided]}>
-            <Avatar name={player.displayName} isMe={isMe} />
-            <Text style={[teamStyles.personName, { flex: 1 }]}>
-              {isMe ? copy.you(player.displayName) : player.displayName}
-            </Text>
-            {player.isCaptain && (
-              <View style={teamStyles.tag}>
-                <Text style={teamStyles.tagText}>{copy.captain}</Text>
-              </View>
-            )}
+            <Pressable
+              accessibilityRole="link"
+              accessibilityHint={profileCopy.openProfile(player.displayName)}
+              onPress={() => router.push(playerProfilePath(player.id, myId))}
+              style={({ pressed }) => [teamStyles.requester, pressed && pageStyles.pressed]}
+            >
+              <Avatar name={player.displayName} isMe={isMe} />
+              <Text style={[teamStyles.personName, { flex: 1 }]}>
+                {isMe ? copy.you(player.displayName) : player.displayName}
+              </Text>
+              {player.isCaptain && (
+                <View style={teamStyles.tag}>
+                  <Text style={teamStyles.tagText}>{copy.captain}</Text>
+                </View>
+              )}
+              <Ionicons name="chevron-forward" size={16} color={MUTED} />
+            </Pressable>
             {canRemove && !player.isCaptain && (
               <RemoveButton player={player} onPress={() => onRemove(player)} />
             )}
@@ -147,7 +181,7 @@ function TeamContent({
         <Text style={[pageStyles.title, { marginTop: -8 }]} accessibilityRole="header">
           {team.name}
         </Text>
-        <Text style={teamStyles.subtitle}>{summary(team)}</Text>
+        <TeamSummary team={team} />
         {team.viewer.isCaptain && <OpenSwitchCard team={team} onChanged={onChanged} />}
         {team.viewer.isCaptain && <RequestsCard team={team} onAnswered={onRefresh} />}
         <Roster team={team} myId={account?.id} onRemove={removing.ask} />

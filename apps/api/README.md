@@ -45,6 +45,8 @@ After pulling new code, run `npm install` and `npm run db:deploy` in case someon
 | `npm run db:migrate -- --name <name>` | Creates a migration after you change the schema                              |
 | `npm run db:studio`                   | Opens a web page where you can browse and edit the tables                    |
 
+The API type-check uses the TypeScript 7 CLI. ESLint still uses the TypeScript 6 JavaScript API through Microsoft's compatibility package.
+
 ## Changing the database
 
 1. Edit `prisma/schema.prisma`.
@@ -103,14 +105,14 @@ The change applies on the next request; the app shows it after it reloads the ac
 
 ## Trying "Become an organizer" locally
 
-1. In `apps/api/.env`, set `ORGANIZER_REVIEWER_EMAILS` to your own email. Leave `RESEND_API_KEY` empty, so the email is printed instead of sent.
+1. In `apps/api/.env`, set `ORGANIZER_REVIEWER_EMAILS` to your own email and `EMAIL_DELIVERY="log"`, so the email is printed instead of sent. Leave `RESEND_API_KEY` empty. Without a key or `EMAIL_DELIVERY="log"`, the API turns organizer applications off and the app says requests are paused.
 2. Restart the API (`docker compose up --build --watch`, or `npm run dev`).
 3. As a player, open Settings → **Become an organizer**, fill in the form and send it.
 4. Find the email in the API's output: `docker compose logs api` with Docker, or the `npm run dev` terminal. Copy the review link.
 5. Open the link in a browser (the web app on `http://localhost:8081`), then approve or deny.
 6. Back in Settings, open **Become an organizer** again to see the answer. After an approval, close it: the row changes to **Organizer account**.
 
-The printed email contains a working review link, so printing is for your own computer only. With `NODE_ENV=production`, the API refuses to start without `RESEND_API_KEY`; set `NODE_ENV=production` on every hosted server. How the flow works is in [organizer applications](../../docs/architecture/organizer-applications.md).
+The printed email contains a working review link, so only set `EMAIL_DELIVERY="log"` on your own computer, never on a server. A server without a Resend key or that setting prints nothing and turns organizer applications off. With `NODE_ENV=production`, the API refuses to start without `RESEND_API_KEY`, and refuses `EMAIL_DELIVERY=log`. How the flow works is in [organizer applications](../../docs/architecture/organizer-applications.md).
 
 ## Using the API from the app
 

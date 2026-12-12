@@ -22,7 +22,7 @@ test("reads the settings", () => {
     port: 4000,
     corsOrigins: ["http://localhost:8081", "https://rally.example"],
     r2: null,
-    email: { resendApiKey: null, from: "Rally <onboarding@resend.dev>" },
+    email: { delivery: "off" },
     organizerReviewerEmails: [],
     appUrl: "http://localhost:8081",
   });
@@ -37,17 +37,57 @@ test("reads the email and organizer review settings", () => {
     APP_URL: "https://rally.example/",
   });
 
-  expect(config.email).toEqual({ resendApiKey: "re_key", from: "Rally <noreply@rally.example>" });
+  expect(config.email).toEqual({
+    delivery: "resend",
+    resendApiKey: "re_key",
+    from: "Rally <noreply@rally.example>",
+  });
   expect(config.organizerReviewerEmails).toEqual(["first@rally.example", "second@rally.example"]);
   expect(config.appUrl).toBe("https://rally.example");
 });
 
-// Printed emails contain review links, which are enough to approve someone.
-test("refuses to start in production without a Resend key", () => {
-  expect(() => loadConfig({ ...requiredSettings, NODE_ENV: "production" })).toThrow(
-    /RESEND_API_KEY is missing\. In production it is required/,
+test("uses Resend's test sender when EMAIL_FROM isn't set", () => {
+  const config = loadConfig({ ...requiredSettings, RESEND_API_KEY: "re_key" });
+
+  expect(config.email).toEqual({
+    delivery: "resend",
+    resendApiKey: "re_key",
+    from: "Rally <onboarding@resend.dev>",
+  });
+});
+
+// Printed emails contain review links, which are enough to approve someone, so
+// printing must be asked for, whatever NODE_ENV is.
+test.each([undefined, "development", "test", "staging"])(
+  "prints emails only with EMAIL_DELIVERY=log (NODE_ENV %s)",
+  (NODE_ENV) => {
+    expect(loadConfig({ ...requiredSettings, NODE_ENV }).email).toEqual({ delivery: "off" });
+    expect(loadConfig({ ...requiredSettings, NODE_ENV, EMAIL_DELIVERY: "log" }).email).toEqual({
+      delivery: "log",
+    });
+  },
+);
+
+test.each(["LOG", "print", "resend"])("rejects EMAIL_DELIVERY=%s", (EMAIL_DELIVERY) => {
+  expect(() => loadConfig({ ...requiredSettings, EMAIL_DELIVERY })).toThrow(
+    `EMAIL_DELIVERY can only be "log" or empty, not "${EMAIL_DELIVERY}".`,
   );
 });
+
+test("refuses both a Resend key and EMAIL_DELIVERY=log", () => {
+  expect(() =>
+    loadConfig({ ...requiredSettings, RESEND_API_KEY: "re_key", EMAIL_DELIVERY: "log" }),
+  ).toThrow("Set RESEND_API_KEY or EMAIL_DELIVERY=log, not both.");
+});
+
+test.each([{}, { EMAIL_DELIVERY: "log" }])(
+  "refuses to start in production without a Resend key (%o)",
+  (settings) => {
+    expect(() => loadConfig({ ...requiredSettings, ...settings, NODE_ENV: "production" })).toThrow(
+      /RESEND_API_KEY is missing\. In production it is required/,
+    );
+  },
+);
 
 test("starts in production with a Resend key", () => {
   const config = loadConfig({
@@ -56,15 +96,8 @@ test("starts in production with a Resend key", () => {
     RESEND_API_KEY: "re_key",
   });
 
-  expect(config.email.resendApiKey).toBe("re_key");
+  expect(config.email).toMatchObject({ delivery: "resend", resendApiKey: "re_key" });
 });
-
-test.each([undefined, "development", "test"])(
-  "allows printing emails when NODE_ENV is %s",
-  (NODE_ENV) => {
-    expect(loadConfig({ ...requiredSettings, NODE_ENV }).email.resendApiKey).toBeNull();
-  },
-);
 
 test("names an invalid reviewer email", () => {
   expect(() =>

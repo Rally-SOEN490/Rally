@@ -18,6 +18,14 @@ Tools named in Rally's acknowledgments so far. Add any other tool you used.
 
 ## Tooling contributions
 
+### RALLY-296: staging containers
+
+Issue [#440](https://github.com/Rally-SOEN490/Rally/issues/440) follows the [RALLY-150 staging investigation (#172)](https://github.com/Rally-SOEN490/Rally/issues/172). OpenAI Codex generated the staging `Dockerfile`, Nginx configuration, Docker ignore rules, build workflow, and supporting documentation in `4191776` for [PR #441](https://github.com/Rally-SOEN490/Rally/pull/441). The contributor declared the container configuration 50% or more AI-generated. Codex addressed review feedback by adding pull request builds with placeholder web configuration, updating the web build to Node 24, pinning the base images, and running build and container checks.
+
+The contributor confirmed that `69b5d60` (gitlink removal) and `6172106` (`.gitignore` update) had no AI assistance. All three published commit messages lack the acknowledgment line and issue reference checked by Rally's AI checklist.
+
+Verification: local Linux AMD64 builds passed for `migrations`, `runtime`, and `web` using the committed lockfiles. The migration image applied all 32 migrations to a disposable PostgreSQL 17 database. The API and web containers passed their Docker health checks. `nginx -t` passed and Nginx served the exported Expo index. Local workflow checks covered the target matrix, triggers, archive conditions, and public configuration validation with complete, missing, and whitespace-only values. The revised workflow's GitHub execution and staging deployment remain pending.
+
 ### RALLY-149: pull request quality checks
 
 Issue: [#171](https://github.com/Rally-SOEN490/Rally/issues/171). Pull request: [#263](https://github.com/Rally-SOEN490/Rally/pull/263). The new ESLint configurations, quality workflow, and shared Home/Search navigation renderer are 50% or more AI-generated. OpenAI Codex wrote the configuration, scripts, workflow, and CI documentation, and ran Prettier to establish a passing formatting baseline. Existing source-file declarations were preserved or normalized from their stated levels; missing historical levels remain for the original contributors to declare rather than being guessed. CI/configuration is recorded here separately because rubric §1 excludes it from substantive features.
@@ -45,8 +53,10 @@ List every substantive feature, as defined in [rubric §1](docs/course/soen-490/
 | Player filtering | RALLY-115 / #137; [#311](https://github.com/Rally-SOEN490/Rally/pull/311) | 50% or more AI-generated |
 | Tournament page                  | RALLY-225 (#301), RALLY-209 (#285), RALLY-68 (#90), PR [#322](https://github.com/Rally-SOEN490/Rally/pull/322)             | 50% or more AI-generated |
 | Team sign-up                     | RALLY-36 (#58), RALLY-51 (#73), PR [#335](https://github.com/Rally-SOEN490/Rally/pull/335)                                 | 50% or more AI-generated |
+| Manual team paid status | RALLY-54, pull request not opened yet | 50% or more AI-generated |
 | Game set up                      | RALLY-281 (#412), PR [#418](https://github.com/Rally-SOEN490/Rally/pull/418)                                               | 50% or more AI-generated |
 | Game set up: pools and playoffs  | RALLY-79 (#101), RALLY-81 (#103), pull request not opened yet                                                              | 50% or more AI-generated |
+| Opt-in email printing            | RALLY-228 (#314), RALLY-309 (#463), PR [#465](https://github.com/Rally-SOEN490/Rally/pull/465)                             | 50% or more AI-generated |
 
 ## Feature descriptions
 
@@ -131,6 +141,16 @@ Verification: [team tests](apps/api/test/teams.test.ts) run against PostgreSQL a
 
 Problems and rejected suggestions: `prisma format` rewrote the whole schema file and dropped its AI declaration, so the change was redone by hand. Fastify silently dropped unknown fields in the sign-up request until the schema listed the allowed names. The Figma tool-call limit ran out after one screenshot, so the "Create a team" and "After" mock-ups were read from their layer names. Left for RALLY-38 and RALLY-46: the "Join a team" choice, the "Open to join requests" switch, the live name check and "View my team". Not decided yet: what deleting an organizer's account should do to tournaments that have teams. Review on #335 found that the page added one to team counts that could be out of date, that a division filling up during sign-up still showed spots, that a captain deleting their account left an empty team holding its spot and name, and that the sheet's colours didn't use the app theme (`rallyTheme`). All four were fixed, the first three with tests that fail without the fix; a test also caught an older refresh answer hiding a new team, now ignored. Hoang kept the organizer able to sign up a team in their own tournament.
 
+### RALLY-54: Manual team paid status
+
+Pull requests: not opened yet.
+
+GitHub Copilot implemented the organizer-only API operation, repository update, registered-team status chip and confirmation sheet, and read-only payment status on a team's own page for its captain and players. The chip opens a confirm/cancel sheet; confirming changes status, and paid teams show when they were marked. The implementation uses the existing `paidAt` flag and stores no amount or payment details. The source-file declarations are **50% or more AI-generated**.
+
+Verification: all 17 registered-team screen tests and 20 team-page screen tests pass, including organizer visibility, confirmation, cancel, timestamp copy, server-confirmed updates, and read-only status for members only. The API team-list integration tests pass (15 tests), including timestamp visibility and authorization; the team-page API integration tests pass (47 tests), including captain/player access and outsider privacy. App typecheck, scoped app/API lint, and formatting checks pass.
+
+Problems and corrections: the first confirmation test exposed a missing `SheetFrame` import, which was added; an assertion was narrowed to the specific team's status because multiple teams can show the same status. No payment amount, method, or transaction record was added.
+
 ### RALLY-281: Game set up
 
 Pull request: [#418](https://github.com/Rally-SOEN490/Rally/pull/418).
@@ -150,6 +170,16 @@ Claude Code (Claude Opus 5.5) wrote the whole implementation from Hoang Vu's req
 Verification: the [shared rule tests](apps/api/test/game-setup-rules.test.ts) and [API tests](apps/api/test/game-setup.test.ts) (94 tests) run against PostgreSQL and cover the defaults, saving pools in place and swapping two names, duplicate names, cross-pool with one pool, every way an assignment can be wrong, the assignment surviving a rename and cleared by a size change, a team added or deleted afterwards, the playoff and round limits, the division progress, and the owner, another organizer, an admin, a player and no login. The [Pools and Assign teams tests](apps/app/tests/components/gameSetupPools.test.tsx), the [Playoffs and Edit format tests](apps/app/tests/components/gameSetupPlayoffs.test.tsx) and the [draft helper tests](apps/app/tests/lib/game-setup.test.ts) (48 tests) cover the PDF's app cases. Both apps' full test suites, the API typecheck, lint and the web export passed locally.
 
 Problems and corrections: Prisma's engine download was blocked in Claude's environment, so the migration was written by hand and applied with `psql`; `prisma migrate dev` should be run once locally to confirm the schema and migration match. `prisma format` rewrote the whole schema again, so the change was redone by hand. The API's CORS settings and the app's request helper didn't allow PUT, so both were changed. React Compiler lint rejected the first drag code (refs read during render, a shared value changed with `.value`); it now keeps the drag's state in a small class and uses `.set()`. Drag and drop was not tried on a phone or in a browser here: only through the accessibility actions in tests.
+
+### RALLY-228, RALLY-309: Opt-in email printing
+
+Pull request: [#465](https://github.com/Rally-SOEN490/Rally/pull/465).
+
+Claude Code (Claude Opus 5.5) wrote the change from the task (#314): the `EMAIL_DELIVERY=log` setting and its startup checks, the choice of email transport, the API turning organizer applications off when no email can go out (503 when applying, `applicationsOpen` on `GET /organizer-applications/me`), the app's "Requests are paused" state, the tests and the documentation. It chose to start the API with applications turned off rather than refuse to start: that is safe whatever `NODE_ENV` is and keeps the API running for developers who set nothing. The choice and its reasons are in the [organizer applications architecture](docs/architecture/organizer-applications.md#email-delivery-outbox), for review in the pull request. It ran `main`'s API and this branch against a local database and the web app, took the before and after screenshots and the recording, and checked the API log in each case. After Hoang Vu's review, it changed the error handler to show a server error's message only when it is marked `expose: true`, and made the email sender give up on emails older than 14 days, even when emails are off.
+
+Verification: the [config tests](apps/api/test/config.test.ts) cover printing only with the opt-in under every `NODE_ENV`, an invalid value, a key and the opt-in together, and production refusing both a missing key and the opt-in. The [outbox tests](apps/api/test/email-outbox.test.ts) cover choosing no transport, the log transport or Resend, and giving up on emails older than 14 days with emails off or on, while keeping newer ones and leaving one a sender is working on. The [error tests](apps/api/test/errors.test.ts) cover a 503 that isn't marked getting the generic message. The [application tests](apps/api/test/organizer-applications.test.ts) cover a turned-off API answering 503 with nothing saved or queued, `applicationsOpen` on `/me`, and a link sent earlier still being decided. The [request sheet](apps/app/tests/components/organizerApplicationSheet.test.tsx) and [client](apps/app/tests/lib/organizer-applications.test.ts) tests cover the paused state and an older API that doesn't send `applicationsOpen`. Manually, with no key and no opt-in, the API printed no email and the sheet said requests were paused; with `EMAIL_DELIVERY=log`, the form worked and the email was printed. In production, the API refused to start without a key and with the opt-in.
+
+Problems and corrections: while taking the screenshots, the sheet's last button was cut off on the web: its `maxHeight: "92%"` was measured against its own wrapper, which is as tall as the sheet's content. The limit now sits on the wrapper. The Expo web server had been started in CI mode, which doesn't watch files, so the first "after" screenshots showed the old sheet; they were retaken after a restart. Staging and production still need their own Resend key, verified domain, `EMAIL_FROM` and `NODE_ENV=production`, and a check of the staging log after an application. Those wait for the deployments (#172, #189).
 
 ## Additional assisted work
 

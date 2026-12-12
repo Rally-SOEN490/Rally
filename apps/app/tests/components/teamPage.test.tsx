@@ -2,6 +2,7 @@
 // AI contribution: 50% or more AI-generated
 
 import { fireEvent, render, screen, userEvent } from "@testing-library/react-native";
+import { router } from "expo-router";
 import type { User } from "firebase/auth";
 import { TeamPageScreen } from "@/components/tournaments/teams/teamPageScreen";
 import { ApiError, type RallyUser } from "@/lib/api";
@@ -53,6 +54,7 @@ const forPlayer: TeamPage = {
 // As seen by Alex, its captain, with two waiting requests.
 const forCaptain: TeamPage = {
   ...forPlayer,
+  paid: true,
   viewer: {
     isCaptain: true,
     isMember: true,
@@ -126,6 +128,36 @@ it("marks the viewer in the roster and hides Ask to join from its players", asyn
   expect(screen.getByText("Sam K. (you)")).toBeOnTheScreen();
   expect(screen.getByText("2 players · You're on this team")).toBeOnTheScreen();
   expect(screen.queryByRole("button", { name: "Ask to join" })).not.toBeOnTheScreen();
+});
+
+it("opens a teammate's profile from the roster", async () => {
+  await show(forPlayer);
+
+  await userEvent.press(screen.getByText("Alex D."));
+
+  expect(router.push).toHaveBeenLastCalledWith("/players/alex");
+});
+
+it("opens the viewer's own, editable profile from their name in the roster", async () => {
+  signedInAs("sam");
+  await show({
+    ...forPlayer,
+    viewer: { ...forPlayer.viewer, isMember: true, onATeamHere: true, canAskToJoin: false },
+  });
+
+  await userEvent.press(screen.getByText("Sam K. (you)"));
+
+  expect(router.push).toHaveBeenLastCalledWith("/profile");
+});
+
+it("lets the captain open a requester's profile without answering the request", async () => {
+  signedInAs("alex");
+  await show(forCaptain);
+
+  await userEvent.press(screen.getByText("Chloé M."));
+
+  expect(router.push).toHaveBeenLastCalledWith("/players/chloe");
+  expect(answerJoinRequest).not.toHaveBeenCalled();
 });
 
 it("doesn't offer to try again for a team that doesn't exist", async () => {
@@ -231,6 +263,47 @@ it("shows the captain the waiting requests with their messages", async () => {
   expect(screen.getByText("“Libero, free all day”")).toBeOnTheScreen();
   expect(screen.getByText("Tom G.")).toBeOnTheScreen();
   expect(screen.getByText("Alex D. (you)")).toBeOnTheScreen();
+});
+
+it("shows the captain their team's paid status read-only", async () => {
+  signedInAs("alex");
+  await show(forCaptain);
+
+  expect(screen.getByTestId("member-payment-summary")).toHaveStyle({
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  });
+  expect(screen.getByText("2 players · You're the captain")).toBeOnTheScreen();
+  expect(screen.getByText("Paid")).toBeOnTheScreen();
+  expect(screen.queryByText(/Marked paid on/)).not.toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: /paid status/i })).not.toBeOnTheScreen();
+});
+
+it("shows an ordinary player their own team's unpaid status read-only", async () => {
+  signedInAs("sam");
+  await show({
+    ...forPlayer,
+    paid: false,
+    viewer: { ...forPlayer.viewer, isMember: true, onATeamHere: true, canAskToJoin: false },
+  });
+
+  expect(screen.getByTestId("member-payment-summary")).toHaveStyle({
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  });
+  expect(screen.getByText("2 players · You're on this team")).toBeOnTheScreen();
+  expect(screen.getByText("Unpaid")).toBeOnTheScreen();
+  expect(screen.queryByText(/Marked paid on/)).not.toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: /paid status/i })).not.toBeOnTheScreen();
+});
+
+it("does not show another team's paid status to an outsider", async () => {
+  await show({ ...forPlayer, paid: true });
+
+  expect(screen.getByTestId("member-payment-summary")).toBeOnTheScreen();
+  expect(screen.queryByText("Paid")).not.toBeOnTheScreen();
 });
 
 it("hides the requests card when nobody is waiting", async () => {

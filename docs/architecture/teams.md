@@ -114,7 +114,7 @@ The unique indexes back these checks up; if one is ever hit, the answer is 409, 
 
 `myTeamId` and `pendingTeamIds` (the teams the caller asked to join) and each team's `openToJoinRequests` are for Join a team (RALLY-38).
 
-In the app, the organizer's **Registered teams** button on the tournament page opens `tournaments/[id]/teams`, following the Figma "Registered teams (10/15)" frame: the count, "Verdun Winter Cup · in order of registration", numbered team cards with their players as chips (the captain's tinted, with a shield), Paid or Unpaid, then a dashed numbered **Empty spot** for each open spot (10 of 15 teams shows 5). With several divisions, each gets a header with its own count. A card opens the team's page.
+In the app, the organizer's **Registered teams** button on the tournament page opens `tournaments/[id]/teams`, following the Figma "Registered teams (10/15)" frame: the count, "Verdun Winter Cup · in order of registration", numbered team cards with their players as chips (the captain's tinted, with a shield), Paid or Unpaid, then a dashed numbered **Empty spot** for each open spot (10 of 15 teams shows 5). With several divisions, each gets a header with its own count. A card's header opens the team's page; a player's chip opens their profile ([player profiles](player-profiles.md)).
 
 ## Team page (RALLY-46)
 
@@ -122,7 +122,7 @@ In the app, the organizer's **Registered teams** button on the tournament page o
 
 Any logged-in account sees a team in a published tournament. Drafts have no teams, so a draft, an unknown team or a team from another tournament answers 404.
 
-The app's `tournaments/[id]/teams/[teamId]` follows the Figma "T1 · Team page · captain" frame, in the app's light style: the tournament and division, the name, "3 players · You're the captain", and the roster with initials, "(you)" and a Captain tag. It opens from Registered teams, Join a team, the viewer's requests and the "You're on…" bar on the tournament page.
+The app's `tournaments/[id]/teams/[teamId]` follows the Figma "T1 · Team page · captain" frame, in the app's light style: the tournament and division, the name, "3 players · You're the captain", and the roster with initials, "(you)" and a Captain tag. Each roster row, and each player in the captain's requests, opens that player's profile ([player profiles](player-profiles.md)). It opens from Registered teams, Join a team, the viewer's requests and the "You're on…" bar on the tournament page.
 
 ## Join requests (RALLY-38)
 

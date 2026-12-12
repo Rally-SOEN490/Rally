@@ -55,6 +55,18 @@ export type RallyPlayer = Pick<
   "id" | "displayName" | "interests" | "lookingForTeam" | "createdAt" | "badges"
 >;
 
+// Another player's profile, as any logged-in player sees it (GET /users/:id).
+export type PlayerProfile = Pick<
+  RallyUser,
+  "id" | "displayName" | "profilePhotoUrl" | "lookingForTeam"
+> & {
+  thoughtText: string | null;
+  instagramUrl: string | null;
+  facebookUrl: string | null;
+  interests: SavedInterests;
+  shownBadges: RallyUser["badges"];
+};
+
 export type ProfileChanges =
   | { displayName: string }
   | { lookingForTeam: boolean }
@@ -166,6 +178,10 @@ export const removeMyProfilePhoto = (user: User): Promise<RallyUser> =>
   request(user, "DELETE", "/users/me/photo");
 
 export const getPlayers = (user: User): Promise<RallyPlayer[]> => request(user, "GET", "/users");
+
+// Fails with a 404 ApiError when the player doesn't exist or deleted their account.
+export const getPlayerProfile = (user: User, id: string): Promise<PlayerProfile> =>
+  request(user, "GET", `/users/${encodeURIComponent(id)}`);
 
 export const updateMyAccount = (user: User, changes: ProfileChanges): Promise<RallyUser> =>
   request(user, "PATCH", "/users/me", changes);

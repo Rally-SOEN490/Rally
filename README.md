@@ -41,6 +41,8 @@ The [CodeQL workflow](.github/workflows/codeql.yml) scans the TypeScript code an
 
 ## Developer setup
 
+For proposed staging images for the API and Expo web app, see [Staging containers](docs/architecture/staging.md). The root `Dockerfile` provides `runtime`, `web`, and `migrations` targets. The [Staging images workflow](.github/workflows/staging-images.yml) builds them on pushes to `main` and saves downloadable image archives; configure the documented staging repository variables before the first web build. The Docker Compose setup below is for local development.
+
 Rally has two parts:
 
 - **App** (`apps/app`): React Native with Expo. Users sign up and log in with Firebase Authentication. More details in the [app README](apps/app/README.md).
