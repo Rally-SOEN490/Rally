@@ -271,7 +271,7 @@ function Proposed({ schedule, division }: { schedule: Schedule; division: Divisi
   const mine = schedule.schedule!.matches.filter((match) => match.divisionId === division.id);
   const dates = [
     ...new Set(mine.flatMap((match) => (match.startsAt ? [dateOf(match.startsAt)] : []))),
-  ].sort();
+  ].sort((a, b) => a.localeCompare(b));
   const [date, setDate] = useState(dates[0] ?? "");
   const shown = dates.includes(date) ? date : (dates[0] ?? "");
   return (
