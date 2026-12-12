@@ -203,6 +203,12 @@ export const tournamentCopy = {
     // The Schedule tab (RALLY-83): what will be scheduled, the options,
     // Generate, and the proposed schedule as a court × time grid per day.
     schedule: {
+      // A playoff team before the pools end: its rank in its pool, "1st A".
+      seed: (rank: number, pool: string) => {
+        const teen = rank % 100 >= 11 && rank % 100 <= 13;
+        const suffix = teen ? "th" : (["th", "st", "nd", "rd"][rank % 10] ?? "th");
+        return `${rank}${suffix} ${pool}`;
+      },
       loading: "Loading the schedule…",
       nothingYet: "Nothing scheduled yet",
       draft: "Proposed schedule · Draft · players can't see it yet",

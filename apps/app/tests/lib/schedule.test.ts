@@ -25,6 +25,10 @@ it.each([
   ["D2", "2nd D"],
   ["B3", "3rd B"],
   ["C4", "4th C"],
+  ["A11", "11th A"],
+  ["B12", "12th B"],
+  ["D21", "21st D"],
+  ["A22", "22nd A"],
   ["W QF1", "W QF1"],
   ["L SF2", "L SF2"],
 ])("writes the placeholder %s as %s", (placeholder, label) => {

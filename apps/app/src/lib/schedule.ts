@@ -3,6 +3,7 @@
 
 import type { User } from "firebase/auth";
 import { request } from "@/lib/api";
+import { tournamentCopy } from "@/translations/tournaments.en";
 import type { RoundKind } from "@/lib/game-setup";
 
 // A tournament's schedule (RALLY-83): calling the API, and turning its answer
@@ -93,13 +94,11 @@ export const generateSchedule = (
 
 export const MAX_MATCHES_PER_DAY = { min: 1, max: 10 } as const;
 
-const ORDINALS = ["1st", "2nd", "3rd"];
-const ordinal = (n: number) => ORDINALS[n - 1] ?? `${n}th`;
-
-// "A1" → "1st A", "B2" → "2nd B". "W QF1" and "L SF2" stay as they are.
+// "A1" → "1st A", "B2" → "2nd B", in the app's words. "W QF1" and "L SF2"
+// stay as they are.
 export const placeholderLabel = (placeholder: string) => {
   const seed = /^([A-Z]+)(\d+)$/.exec(placeholder);
-  return seed ? `${ordinal(Number(seed[2]))} ${seed[1]}` : placeholder;
+  return seed ? tournamentCopy.gameSetup.schedule.seed(Number(seed[2]), seed[1]) : placeholder;
 };
 
 // The date of a time: "2027-11-15".
