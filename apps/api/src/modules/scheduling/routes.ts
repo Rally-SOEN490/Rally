@@ -46,7 +46,10 @@ export const scheduleRoutes: FastifyPluginAsync<{
 
   app.post<Tournament & { Body: GenerateInput }>(
     "/:id/schedule/generate",
-    { schema: { params: scheduleParams, body: generateBody } },
+    {
+      schema: { params: scheduleParams, body: generateBody },
+      config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
+    },
     (request) => schedule.generate(request.firebaseUid, request.params.id, request.body),
   );
 };

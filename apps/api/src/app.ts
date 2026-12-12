@@ -3,6 +3,7 @@
 
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
+import rateLimit from "@fastify/rate-limit";
 import Fastify, {
   type FastifyError,
   type FastifyInstance,
@@ -128,6 +129,12 @@ export const buildApp = async ({
   const app = Fastify({ logger });
   await app.register(cors, { origin: corsOrigins, methods: allowedMethods });
   await app.register(multipart, { limits: { files: 1, fileSize: 5 * 1024 * 1024 } });
+  await app.register(rateLimit, {
+    global: false,
+    hook: "preHandler",
+    keyGenerator: (request) =>
+      `${request.firebaseUid}:${new URL(request.url, "http://localhost").pathname}`,
+  });
   app.decorateRequest("firebaseUid", "");
 
   app.setErrorHandler(sendError);
