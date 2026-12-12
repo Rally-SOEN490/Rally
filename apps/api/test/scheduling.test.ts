@@ -303,3 +303,72 @@ describe("checking the daily limit", () => {
     ]);
   });
 });
+
+// One court, 9:00 to 11:00. Pools of two divisions with different match
+// lengths: after the first hour, the court has 60 minutes left.
+const dayMatch = (id: string, divisionId: string, minutes: number, round: number) => ({
+  id,
+  divisionId,
+  phase: "POOL" as const,
+  teamIds: [`${id}-home`, `${id}-away`],
+  after: [],
+  minutes,
+  round,
+});
+const twoHours = {
+  startsAt: saturday.startsAt,
+  endsAt: new Date(saturday.startsAt.getTime() + 2 * 3_600_000),
+};
+const endOfDayInput = (matches: ReturnType<typeof dayMatch>[]): ScheduleInput => ({
+  days: [twoHours],
+  courts: 1,
+  minRestMinutes: 0,
+  referees: "DEDICATED",
+  matches,
+});
+const startOf = (slots: ScheduleSlot[], id: string) =>
+  slots.find((slot) => slot.matchId === id)?.startsAt.getTime();
+const minutesIn = (minutes: number) => saturday.startsAt.getTime() + minutes * 60_000;
+
+describe("the end of the day", () => {
+  test("a shorter match takes the last hour that a longer, more urgent one can't use", () => {
+    const { slots, unscheduled } = generateSchedule(
+      endOfDayInput([
+        dayMatch("first", "div-a", 60, 0),
+        // More urgent (round 1), but 75 minutes don't fit in the last hour.
+        dayMatch("long", "div-a", 75, 1),
+        // Less urgent (round 2), and 50 minutes fit.
+        dayMatch("short", "div-b", 50, 2),
+      ]),
+    );
+    expect(startOf(slots, "first")).toBe(minutesIn(0));
+    expect(startOf(slots, "short")).toBe(minutesIn(60));
+    expect(unscheduled.map((u) => u.matchId)).toEqual(["long"]);
+  });
+
+  test("the long match goes to the next day instead of closing the court for nothing", () => {
+    const sunday2h = {
+      startsAt: sunday.startsAt,
+      endsAt: new Date(sunday.startsAt.getTime() + 2 * 3_600_000),
+    };
+    const { slots, unscheduled } = generateSchedule({
+      ...endOfDayInput([
+        dayMatch("first", "div-a", 60, 0),
+        dayMatch("long", "div-a", 75, 1),
+        dayMatch("short", "div-b", 50, 2),
+      ]),
+      days: [twoHours, sunday2h],
+    });
+    expect(unscheduled).toEqual([]);
+    expect(startOf(slots, "short")).toBe(minutesIn(60));
+    expect(startOf(slots, "long")).toBe(sunday.startsAt.getTime());
+  });
+
+  test("when nothing fits, the court closes until the next day", () => {
+    const { slots, unscheduled } = generateSchedule(
+      endOfDayInput([dayMatch("first", "div-a", 90, 0), dayMatch("long", "div-b", 75, 1)]),
+    );
+    expect(slots.map((s) => s.matchId)).toEqual(["first"]);
+    expect(unscheduled.map((u) => u.matchId)).toEqual(["long"]);
+  });
+});

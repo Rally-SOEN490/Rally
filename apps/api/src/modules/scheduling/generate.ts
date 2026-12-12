@@ -233,21 +233,34 @@ function step(state: State): boolean {
     return true;
   }
 
+  // The most urgent match that can start now and still end before the day
+  // does. A longer, more urgent match that doesn't fit leaves room for it.
   let next: ScheduleMatch | null = null;
   let soonest = Infinity;
+  // The first time a match that isn't ready yet could start and still fit today.
+  let soonestFitting = Infinity;
+  let waiting = false;
   let limited = false;
   for (const match of state.remaining) {
     const ready = readyAt(state, match, dayIndex);
     if (ready === null) continue;
     if (ready === Infinity) limited = true;
-    if (ready <= now && (next === null || moreUrgent(state, match, next))) next = match;
+    const fits = Math.max(ready, now) + match.minutes <= day.end;
+    if (ready <= now) {
+      waiting = true;
+      if (fits && (next === null || moreUrgent(state, match, next))) next = match;
+    } else if (fits) soonestFitting = Math.min(soonestFitting, ready);
     soonest = Math.min(soonest, ready);
   }
 
   if (next !== null) {
-    // Too late in the day for the most urgent match: close this court until tomorrow.
-    if (now + next.minutes > day.end) state.courtFree[court] = day.end;
-    else place(state, next, court, now, dayIndex);
+    place(state, next, court, now, dayIndex);
+    return true;
+  }
+  // Matches are ready but none fits before the day ends: wait for one that
+  // would, or close this court until tomorrow.
+  if (waiting) {
+    state.courtFree[court] = Math.min(soonestFitting, day.end);
     return true;
   }
   if (soonest !== Infinity) {
