@@ -1,7 +1,7 @@
-/*
-AI declaration:
-50% or more AI-generated
-*/
+/**
+ * AI declaration:
+ * 50% or more AI-generated
+ */
 
 // Copyright (c) 2026 Rally. All rights reserved.
 // AI contribution: 50% or more AI-generated
@@ -33,29 +33,29 @@ enum UserRole {
 // what Rally knows about the person. Field names are camelCase in TypeScript and
 // snake_case in the database.
 model User {
-  id              String   @id @default(uuid()) @db.Uuid
-  firebaseUid     String   @unique @map("firebase_uid")
-  displayName     String   @map("display_name")
+  id                    String                 @id @default(uuid()) @db.Uuid
+  firebaseUid           String                 @unique @map("firebase_uid")
+  displayName           String                 @map("display_name")
   // Only changed by an admin in the database, or by an approved organizer
   // application. PATCH /users/me can't change it.
-  role            UserRole @default(PLAYER)
-  profilePhotoKey String? @map("profile_photo_key")
-  instagramUrl   String?  @map("instagram_url")
-  facebookUrl    String?  @map("facebook_url")
-  thoughtText    String?  @map("thought_text")
+  role                  UserRole               @default(PLAYER)
+  profilePhotoKey       String?                @map("profile_photo_key")
+  instagramUrl          String?                @map("instagram_url")
+  facebookUrl           String?                @map("facebook_url")
+  thoughtText           String?                @map("thought_text")
   // When the person confirmed at sign-up that they are 14 or older.
-  ageConfirmedAt DateTime @map("age_confirmed_at") @db.Timestamptz
-  lookingForTeam Boolean  @default(false) @map("looking_for_team")
-  shownBadgeKeys String[] @default([]) @map("shown_badges")
-  notificationsEnabled Boolean @default(true) @map("notifications_enabled")
-  language             String  @default("EN") // "EN" or "FR"
-  colorTheme           String  @default("green") @map("color_theme") // "green", "blue" or "pink"
-  colorBlindMode       Boolean @default(false) @map("color_blind_mode")
-  darkMode             Boolean @default(false) @map("dark_mode")
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
-  badges         UserBadge[]
-  interests      UserInterest[]
+  ageConfirmedAt        DateTime               @map("age_confirmed_at") @db.Timestamptz
+  lookingForTeam        Boolean                @default(false) @map("looking_for_team")
+  shownBadgeKeys        String[]               @default([]) @map("shown_badges")
+  notificationsEnabled  Boolean                @default(true) @map("notifications_enabled")
+  language              String                 @default("EN") // "EN" or "FR"
+  colorTheme            String                 @default("green") @map("color_theme") // "green", "blue" or "pink"
+  colorBlindMode        Boolean                @default(false) @map("color_blind_mode")
+  darkMode              Boolean                @default(false) @map("dark_mode")
+  createdAt             DateTime               @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime               @updatedAt @map("updated_at") @db.Timestamptz
+  badges                UserBadge[]
+  interests             UserInterest[]
   organizerApplications OrganizerApplication[]
   organizedTournaments  Tournament[]
   teamMemberships       TeamMember[]
@@ -121,10 +121,10 @@ model EmailOutbox {
 }
 
 model UserInterest {
-  userId    String   @map("user_id") @db.Uuid
-  category  String
-  key       String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId   String @map("user_id") @db.Uuid
+  category String
+  key      String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, category, key])
   @@index([category, key])
@@ -146,12 +146,12 @@ model BadgeType {
 }
 
 model UserBadge {
-  userId      String    @map("user_id") @db.Uuid
-  badgeTypeId String    @map("badge_type_id") @db.Uuid
-  receivedCount Int      @default(1) @map("received_count")
-  awardedAt   DateTime  @default(now()) @map("awarded_at") @db.Timestamptz
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  badgeType   BadgeType @relation(fields: [badgeTypeId], references: [id], onDelete: Cascade)
+  userId        String    @map("user_id") @db.Uuid
+  badgeTypeId   String    @map("badge_type_id") @db.Uuid
+  receivedCount Int       @default(1) @map("received_count")
+  awardedAt     DateTime  @default(now()) @map("awarded_at") @db.Timestamptz
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badgeType     BadgeType @relation(fields: [badgeTypeId], references: [id], onDelete: Cascade)
 
   @@id([userId, badgeTypeId])
   @@index([badgeTypeId])
@@ -223,6 +223,8 @@ model Tournament {
   // points in docs/architecture/tournaments.md).
   organizer            User             @relation(fields: [organizerId], references: [id], onDelete: Cascade)
   divisions            Division[]
+  // Its draft schedule (RALLY-83), and later its published one (RALLY-217).
+  schedules            Schedule[]
 
   @@index([organizerId, createdAt])
   @@index([status, startsAt])
@@ -231,26 +233,27 @@ model Tournament {
 
 // One competition inside a tournament, with its own format, level and teams.
 model Division {
-  id           String          @id @default(uuid()) @db.Uuid
-  tournamentId String          @map("tournament_id") @db.Uuid
-  name         String
-  format       DivisionFormat
-  type         DivisionType
+  id            String               @id @default(uuid()) @db.Uuid
+  tournamentId  String               @map("tournament_id") @db.Uuid
+  name          String
+  format        DivisionFormat
+  type          DivisionType
   // One or more levels, e.g. B and B+.
-  levels       DivisionLevel[]
-  maxTeams     Int             @map("max_teams")
+  levels        DivisionLevel[]
+  maxTeams      Int                  @map("max_teams")
   // For display only: players pay the organizer outside Rally.
-  priceCents   Int             @map("price_cents")
-  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+  priceCents    Int                  @map("price_cents")
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime             @updatedAt @map("updated_at") @db.Timestamptz
   // Every pool of a division uses the same format (RALLY-79).
-  poolFormat   PoolFormat      @default(NORMAL) @map("pool_format")
-  tournament   Tournament      @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
-  teams        Team[]
+  poolFormat    PoolFormat           @default(NORMAL) @map("pool_format")
+  tournament    Tournament           @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  teams         Team[]
   // Game set up (RALLY-79, RALLY-81).
   pools         Pool[]
   playoff       Playoff?
   playoffRounds PlayoffRoundFormat[]
+  scheduleSlots ScheduleSlot[]
 
   @@unique([tournamentId, name])
   // Lets a team point at its division and tournament together, so the database
@@ -263,25 +266,27 @@ model Division {
 // only for that tournament (decision #180) and have no player limit.
 // See docs/architecture/teams.md.
 model Team {
-  id           String       @id @default(uuid()) @db.Uuid
-  tournamentId String       @map("tournament_id") @db.Uuid
-  divisionId   String       @map("division_id") @db.Uuid
-  name         String
+  id                 String            @id @default(uuid()) @db.Uuid
+  tournamentId       String            @map("tournament_id") @db.Uuid
+  divisionId         String            @map("division_id") @db.Uuid
+  name               String
   // The name in lower case. Unique per tournament, so "Spikers" and "spikers"
   // can't both sign up, even when two requests arrive at once.
-  nameKey      String       @map("name_key")
+  nameKey            String            @map("name_key")
   // When the organizer marked the team as paid (RALLY-54). Null means unpaid.
-  paidAt       DateTime?    @map("paid_at") @db.Timestamptz
+  paidAt             DateTime?         @map("paid_at") @db.Timestamptz
   // Whether players can ask to join (RALLY-38). The captain can turn it off;
   // closed teams don't show in "Join a team".
-  openToJoinRequests Boolean @default(true) @map("open_to_join_requests")
-  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz
-  division     Division     @relation(fields: [divisionId, tournamentId], references: [id, tournamentId], onDelete: Cascade)
-  members      TeamMember[]
-  joinRequests TeamJoinRequest[]
+  openToJoinRequests Boolean           @default(true) @map("open_to_join_requests")
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  division           Division          @relation(fields: [divisionId, tournamentId], references: [id, tournamentId], onDelete: Cascade)
+  members            TeamMember[]
+  joinRequests       TeamJoinRequest[]
   // Its pool and seed in the division's assignment (RALLY-79). At most one.
-  poolSlots    PoolTeam[]
+  poolSlots          PoolTeam[]
+  // The matches it referees (RALLY-83).
+  refereeSlots       ScheduleSlot[]
 
   @@unique([tournamentId, nameKey])
   // Lets a member row repeat the team's tournament (see TeamMember).
@@ -452,4 +457,75 @@ model PlayoffRoundFormat {
 
   @@id([divisionId, round])
   @@map("playoff_round_formats")
+}
+
+// ---------- Schedule (RALLY-83) ----------
+// See docs/architecture/scheduling.md. The divisions of a tournament share its
+// courts, so a tournament has one schedule, not one per division.
+
+enum ScheduleStatus {
+  DRAFT
+  // Players see it. Comes with RALLY-217 (Publish the schedule).
+  PUBLISHED
+
+  @@map("schedule_status")
+}
+
+// A tournament's schedule and the options it was generated with. One draft per
+// tournament for now; publishing (RALLY-217) adds the published copy.
+model Schedule {
+  id               String         @id @default(uuid()) @db.Uuid
+  tournamentId     String         @map("tournament_id") @db.Uuid
+  status           ScheduleStatus
+  // On: a team that isn't playing referees each pool match. Off: the organizer
+  // has referees, so the schedule assigns none.
+  teamReferees     Boolean        @map("team_referees")
+  // The most matches a team plays in one day (RALLY-301). Null means no limit.
+  maxMatchesPerDay Int?           @map("max_matches_per_day")
+  generatedAt      DateTime       @map("generated_at") @db.Timestamptz
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  tournament       Tournament     @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  days             ScheduleDay[]
+  slots            ScheduleSlot[]
+
+  @@unique([tournamentId, status])
+  @@map("schedules")
+}
+
+// The hours the courts are available on one day, e.g. Sat 9:00 to 18:00.
+model ScheduleDay {
+  scheduleId String   @map("schedule_id") @db.Uuid
+  startsAt   DateTime @map("starts_at") @db.Timestamptz
+  endsAt     DateTime @map("ends_at") @db.Timestamptz
+  schedule   Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@id([scheduleId, startsAt])
+  @@map("schedule_days")
+}
+
+// When and where one match is played, and who referees it. A match that didn't
+// fit has no court or times, and says why. Matches aren't stored yet, so the
+// match is its key (see modules/scheduling/matches.ts).
+model ScheduleSlot {
+  scheduleId        String    @map("schedule_id") @db.Uuid
+  matchKey          String    @map("match_key")
+  divisionId        String    @map("division_id") @db.Uuid
+  // 1 to Tournament.courts.
+  court             Int?
+  startsAt          DateTime? @map("starts_at") @db.Timestamptz
+  endsAt            DateTime? @map("ends_at") @db.Timestamptz
+  refereeTeamId     String?   @map("referee_team_id") @db.Uuid
+  // Generating again keeps a locked match where it is (RALLY-302).
+  locked            Boolean   @default(false)
+  unscheduledReason String?   @map("unscheduled_reason")
+  schedule          Schedule  @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  division          Division  @relation(fields: [divisionId], references: [id], onDelete: Cascade)
+  refereeTeam       Team?     @relation(fields: [refereeTeamId], references: [id], onDelete: SetNull)
+
+  @@id([scheduleId, matchKey])
+  @@index([scheduleId, court, startsAt])
+  @@index([divisionId])
+  @@index([refereeTeamId])
+  @@map("schedule_slots")
 }

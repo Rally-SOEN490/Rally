@@ -3,6 +3,7 @@
 
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
+import rateLimit from "@fastify/rate-limit";
 import Fastify, {
   type FastifyError,
   type FastifyInstance,
@@ -14,9 +15,10 @@ import type { Database } from "./db.ts";
 import type { ProfilePhotoStorage } from "./modules/users/photo-storage.ts";
 import { healthRoutes } from "./health.ts";
 import { syncBadgeCatalog } from "./modules/badges/repository.ts";
-import { createGameSetupProgress } from "./modules/game-setup/lookup.ts";
+import { createGameSetupProgress, createScheduleSetupLookup } from "./modules/game-setup/lookup.ts";
 import { gameSetupRoutes } from "./modules/game-setup/routes.ts";
 import { organizerApplicationRoutes } from "./modules/organizer-applications/routes.ts";
+import { scheduleRoutes } from "./modules/scheduling/routes.ts";
 import {
   createDivisionTeamLookup,
   createTeamLeaver,
@@ -25,6 +27,7 @@ import {
 import { teamRoutes } from "./modules/teams/routes.ts";
 import { tournamentRoutes } from "./modules/tournaments/routes.ts";
 import { createGameSetupTournamentLookup } from "./modules/tournaments/game-setup-lookup.ts";
+import { createScheduleTournamentLookup } from "./modules/tournaments/schedule-lookup.ts";
 import { createSignUpLookup } from "./modules/tournaments/sign-up-lookup.ts";
 import { createUserRepository } from "./modules/users/repository.ts";
 import { userRoutes } from "./modules/users/routes.ts";
@@ -71,7 +74,7 @@ const sendError = (
   return reply.code(500).send({ message: "Something went wrong on our side. Please try again." });
 };
 
-// Tournaments, their teams and their Game set up, all under /tournaments. The
+// Tournaments, their teams, Game set up and schedule, all under /tournaments. The
 // modules talk to each other only through the small interfaces passed in here.
 const registerTournamentModules = async (
   app: FastifyInstance,
@@ -109,6 +112,16 @@ const registerTournamentModules = async (
     teams: divisionTeams,
     prefix: "/tournaments",
   });
+  // A tournament's schedule (RALLY-83), built from its divisions' Game set up.
+  await app.register(scheduleRoutes, {
+    db,
+    verifyIdToken,
+    findRole: users.findRoleByFirebaseUid,
+    accounts: { findAccount: users.findAccount },
+    tournaments: createScheduleTournamentLookup(db),
+    setups: createScheduleSetupLookup(db, divisionTeams),
+    prefix: "/tournaments",
+  });
 };
 
 // Builds the API without starting it, so tests can send it requests with app.inject().
@@ -126,6 +139,12 @@ export const buildApp = async ({
   const app = Fastify({ logger });
   await app.register(cors, { origin: corsOrigins, methods: allowedMethods });
   await app.register(multipart, { limits: { files: 1, fileSize: 5 * 1024 * 1024 } });
+  await app.register(rateLimit, {
+    global: false,
+    hook: "preHandler",
+    keyGenerator: (request) =>
+      `${request.firebaseUid}:${new URL(request.url, "http://localhost").pathname}`,
+  });
   app.decorateRequest("firebaseUid", "");
 
   app.setErrorHandler(sendError);
