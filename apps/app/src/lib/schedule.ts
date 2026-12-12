@@ -3,7 +3,7 @@
 
 import type { User } from "firebase/auth";
 import { request } from "@/lib/api";
-import { tournamentCopy } from "@/translations/tournaments.en";
+import { scheduleCopy } from "@/translations/schedule.en";
 import type { RoundKind } from "@/lib/game-setup";
 
 // A tournament's schedule (RALLY-83): calling the API, and turning its answer
@@ -98,7 +98,7 @@ export const MAX_MATCHES_PER_DAY = { min: 1, max: 10 } as const;
 // stay as they are.
 export const placeholderLabel = (placeholder: string) => {
   const seed = /^([A-Z]+)(\d+)$/.exec(placeholder);
-  return seed ? tournamentCopy.gameSetup.schedule.seed(Number(seed[2]), seed[1]) : placeholder;
+  return seed ? scheduleCopy.seed(Number(seed[2]), seed[1]) : placeholder;
 };
 
 // The date of a time: "2027-11-15".

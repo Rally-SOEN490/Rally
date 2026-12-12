@@ -22,10 +22,10 @@ import {
   type ScheduledMatch,
 } from "@/lib/schedule";
 import { dateTile, longDate } from "@/lib/tournament-dates";
-import { tournamentCopy } from "@/translations/tournaments.en";
+import { scheduleCopy } from "@/translations/schedule.en";
 import { scheduleStyles as styles } from "./scheduleStyles";
 
-const copy = tournamentCopy.gameSetup.schedule;
+const copy = scheduleCopy;
 
 type Names = Map<string, string>;
 

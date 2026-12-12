@@ -26,6 +26,7 @@ import {
   type ScheduledMatch,
 } from "@/lib/schedule";
 import { useSession } from "@/lib/session";
+import { scheduleCopy } from "@/translations/schedule.en";
 import { tournamentCopy } from "@/translations/tournaments.en";
 import { DateTimeField } from "../dateTimeField";
 import { useLoadPage } from "../page/loadPage";
@@ -37,7 +38,7 @@ import { BarButton, ErrorLine, type SavedNotice } from "./parts";
 import { DayPicker, Legend, ScheduleGrid, dayTitle } from "./scheduleGrid";
 import { scheduleStyles as styles } from "./scheduleStyles";
 
-const copy = tournamentCopy.gameSetup.schedule;
+const copy = scheduleCopy;
 
 function Row({ label, value, first }: { label: string; value: string; first?: boolean }) {
   return (
