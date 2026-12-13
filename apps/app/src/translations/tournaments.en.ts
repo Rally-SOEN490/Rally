@@ -200,13 +200,6 @@ export const tournamentCopy = {
     tabs: { pools: "Pools", playoffs: "Playoffs", schedule: "Schedule" },
     // A division's chip once that part is done, read out by screen readers.
     tabDone: (tab: string) => `${tab}, done`,
-    // What the Schedule tab will hold, until it is built.
-    soon: {
-      schedule: {
-        title: "The schedule is coming soon",
-        message: "Plan when and on which court each match is played.",
-      },
-    },
     // Loading a division's pools and playoffs.
     loading: "Loading the game set up…",
     retry: "Try again",

@@ -30,7 +30,12 @@ export const dates = {
 export const url = (tournamentId: string, divisionId: string, path = "") =>
   `/tournaments/${tournamentId}/divisions/${divisionId}/game-setup${path}`;
 
-export const call = (method: "GET" | "PUT", uid: string | null, path: string, payload?: object) =>
+export const call = (
+  method: "GET" | "PUT" | "POST",
+  uid: string | null,
+  path: string,
+  payload?: object,
+) =>
   app.inject({
     method,
     url: path,

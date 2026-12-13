@@ -33,6 +33,11 @@ jest.mock("@/lib/game-setup", () => ({
   ...jest.requireActual("@/lib/game-setup"),
   getGameSetup: jest.fn(),
 }));
+jest.mock("@/lib/schedule", () => ({
+  ...jest.requireActual("@/lib/schedule"),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  getSchedule: jest.fn(async () => require("../schedule-fixtures").notGenerated()),
+}));
 
 beforeEach(() => {
   jest.mocked(useSession).mockReturnValue(fakeSession({ user: {} as User }));
@@ -165,7 +170,7 @@ it("switches between Pools, Playoffs and Schedule, keeping unsaved edits", async
 
   await userEvent.press(screen.getByRole("tab", { name: "Schedule" }));
   expect(screen.getByRole("tab", { name: "Schedule" })).toBeSelected();
-  expect(screen.getByText("The schedule is coming soon")).toBeOnTheScreen();
+  expect(await screen.findByText("WHAT WILL BE SCHEDULED")).toBeOnTheScreen();
 
   await userEvent.press(screen.getByRole("tab", { name: "Pools" }));
   expect(screen.getByText("POOL B")).toBeOnTheScreen();

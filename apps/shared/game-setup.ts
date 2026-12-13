@@ -75,7 +75,7 @@ export const roundFromSlug = (slug: string): RoundKind | null =>
   ROUND_KINDS.find((kind) => ROUND_SLUGS[kind] === slug) ?? null;
 
 // The short code used in bracket placeholders: "W QF1".
-const ROUND_CODES: Record<RoundKind, string> = {
+export const ROUND_CODES: Record<RoundKind, string> = {
   ROUND_OF_16: "R16",
   QUARTERFINAL: "QF",
   SEMIFINAL: "SF",
@@ -169,6 +169,19 @@ export const toggleCap = (format: MatchFormat, on: boolean): MatchFormat => ({
 
 // Not stored: about 0.8 minutes per point. The schedule will use it too.
 export const estimatedSetMinutes = (pointsToWin: number) => Math.round(pointsToWin * 0.8);
+
+// The time between two matches on a court: teams leave, the next ones warm up.
+export const MINUTES_BETWEEN_MATCHES = 5;
+
+// How long the schedule books a court for one match of this format, rounded up
+// to 5 minutes: the sets, the changeovers between them, every timeout, and the
+// time between matches. The default pool format books 50 minutes.
+export const matchMinutes = (format: MatchFormat) => {
+  const sets = format.setsPerMatch * estimatedSetMinutes(format.pointsToWin);
+  const changeovers = (format.setsPerMatch - 1) * format.changeoverMinutes;
+  const timeouts = (2 * format.timeoutsPerTeam * format.setsPerMatch * format.timeoutSeconds) / 60;
+  return Math.ceil((sets + changeovers + timeouts + MINUTES_BETWEEN_MATCHES) / 5) * 5;
+};
 
 // "Best of 3 · 25 pts · cap 27" or "2 sets · 21 pts · no cap".
 export const formatSummary = (format: MatchFormat) => {
@@ -320,6 +333,27 @@ export const assignmentProblem = (
     seenTeams.add(teamId);
   }
   return seenTeams.size === known.size ? null : "teamMissing";
+};
+
+// ---------- A normal pool's matches ----------
+
+// Circle method: every team plays every other team once, at most once a round.
+// With an odd number of teams, one team sits out each round. Teams are given by
+// seed, and the same teams always give the same rounds.
+export const roundRobin = <T>(teams: T[]): [T, T][][] => {
+  const circle: (T | null)[] = [...teams];
+  if (circle.length % 2 === 1) circle.push(null);
+  const rounds: [T, T][][] = [];
+  for (let round = 0; round < circle.length - 1; round++) {
+    const pairs: [T, T][] = [];
+    for (let i = 0; i < circle.length / 2; i++) {
+      const [home, away] = [circle[i], circle[circle.length - 1 - i]];
+      if (home !== null && away !== null) pairs.push([home, away]);
+    }
+    rounds.push(pairs);
+    circle.splice(1, 0, circle.pop() as T | null);
+  }
+  return rounds;
 };
 
 // ---------- Seeds and the bracket ----------

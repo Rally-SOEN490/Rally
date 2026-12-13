@@ -1,0 +1,74 @@
+// Copyright (c) 2026 Rally. All rights reserved.
+// AI contribution: 50% or more AI-generated
+
+// The Schedule tab of Game set up (RALLY-83): what will be scheduled, the
+// options, Generate, and the proposed schedule as a court × time grid per day.
+export const scheduleCopy = {
+  // A playoff team before the pools end: its rank in its pool, "1st A".
+  seed: (rank: number, pool: string) => {
+    const teen = rank % 100 >= 11 && rank % 100 <= 13;
+    const suffix = teen ? "th" : (["th", "st", "nd", "rd"][rank % 10] ?? "th");
+    return `${rank}${suffix} ${pool}`;
+  },
+  loading: "Loading the schedule…",
+  nothingYet: "Nothing scheduled yet",
+  draft: "Proposed schedule · Draft · players can't see it yet",
+  whatWillBeScheduled: "WHAT WILL BE SCHEDULED",
+  // "Pool play · 4 pools of 3"
+  poolPlay: (pools: number[]) => {
+    const sizes = [...new Set(pools)];
+    const count = `${pools.length} ${pools.length === 1 ? "pool" : "pools"}`;
+    return sizes.length === 1 ? `Pool play · ${count} of ${sizes[0]}` : `Pool play · ${count}`;
+  },
+  // "Gold bracket · top 8 + 3rd place"
+  bracket: (name: string, teams: number, thirdPlace: boolean) =>
+    `${name} · top ${teams}${thirdPlace ? " + 3rd place" : ""}`,
+  matches: (count: number) => `${count} ${count === 1 ? "match" : "matches"}`,
+  courts: "Courts",
+  noCourts: "Not set",
+  from: "From Pools, Playoffs and the tournament's details",
+  notReady: "Save this division's pools and assign its teams first.",
+  crossPoolNotReady: "Cross-pool matches can't be scheduled yet. Use normal pools for now.",
+  noDays: "Add at least one day.",
+  endBeforeStart: "Each day must end after it starts.",
+  addDay: "Add a day",
+  removeDay: (day: string) => `Remove ${day}`,
+  dayStart: (day: string) => `${day} start time`,
+  dayEnd: (day: string) => `${day} end time`,
+  // Other divisions sharing the courts.
+  otherDivisions: (names: string[]) =>
+    `Shares the courts with ${names.join(", ")}, scheduled together.`,
+  options: "OPTIONS",
+  teamReferees: "Teams referee",
+  teamRefereesDetail: "A team that isn't playing refs each pool match",
+  maxPerDay: "Max matches per team per day",
+  fewer: "Fewer matches a day",
+  more: "More matches a day",
+  generate: "Generate schedule",
+  generateAgain: "Generate again",
+  generated: "Schedule generated",
+  // The fit card.
+  allFit: (count: number) => `All ${count} ${count === 1 ? "match fits" : "matches fit"}`,
+  someDontFit: (count: number) => `${count} ${count === 1 ? "match doesn't" : "matches don't"} fit`,
+  dontFitHint: "Add a day, make the days longer, or allow more matches a day, then generate again.",
+  // "Pools Sat 9:00 – 12:20"
+  phaseSpan: (phase: string, day: string, from: string, to: string) =>
+    `${phase} ${day} ${from} – ${to}`,
+  pools: "Pools",
+  playoffs: "Playoffs",
+  outOfDate: "Pools or playoffs changed since this was generated. Generate again.",
+  noProblems: "No problems",
+  maxPerDayOk: (max: number) => `Max ${max} matches a day ✓`,
+  problems: (count: number) => `${count} ${count === 1 ? "problem" : "problems"}`,
+  court: (n: number) => `COURT ${n}`,
+  referee: (name: string) => `Ref ${name}`,
+  otherDivision: "Other division",
+  free: "Free",
+  final: "🏆 FINAL",
+  thirdPlace: "3RD",
+  gridLabel: (day: string) => `Schedule for ${day}`,
+  // Read out for a cell: "9:00, court 1: Net Profits vs Block Party, Ref Sunbirds"
+  cellLabel: (time: string, court: number, match: string, referee: string | null) =>
+    `${time}, court ${court}: ${match}${referee ? `, ${referee}` : ""}`,
+  legendBracket: "Bracket",
+};
