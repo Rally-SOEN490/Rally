@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Rally. All rights reserved.
 // AI contribution: 50% or more AI-generated
 
-import { act, render, screen, userEvent } from "@testing-library/react-native";
+import { act, render, screen, userEvent, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 import type { User } from "firebase/auth";
 import { DivisionsScreen } from "@/components/tournaments/divisionsScreen";
@@ -128,8 +128,13 @@ it.each([
 
   await press("Save division");
 
+  expect(screen.getByTestId("confirm-dialog")).toBeOnTheScreen();
+  expect(screen.getByText("Couldn't save tournament")).toBeOnTheScreen();
   expect(screen.getByText(message)).toBeOnTheScreen();
   expect(addDivision).not.toHaveBeenCalled();
+
+  await press("OK");
+  await waitFor(() => expect(screen.queryByTestId("confirm-dialog")).not.toBeOnTheScreen());
 });
 
 it("keeps the division open with its values when saving fails", async () => {
@@ -142,7 +147,13 @@ it("keeps the division open with its values when saving fails", async () => {
 
   await press("Save division");
 
-  expect(await screen.findByText(/already has a division with that name/)).toBeOnTheScreen();
+  expect(await screen.findByTestId("confirm-dialog")).toBeOnTheScreen();
+  expect(screen.getByText("Couldn't save tournament")).toBeOnTheScreen();
+  expect(screen.getByText(/already has a division with that name/)).toBeOnTheScreen();
+  expect(screen.getByLabelText("Division name")).toHaveDisplayValue("6v6 Co-ed A");
+
+  await press("OK");
+  await waitFor(() => expect(screen.queryByTestId("confirm-dialog")).not.toBeOnTheScreen());
   expect(screen.getByLabelText("Division name")).toHaveDisplayValue("6v6 Co-ed A");
 });
 
@@ -200,8 +211,13 @@ it("shows why the tournament can't be published yet", async () => {
 
   await userEvent.press(createButton());
 
-  expect(await screen.findByText("Not ready to publish. Add a location.")).toBeOnTheScreen();
+  expect(await screen.findByTestId("confirm-dialog")).toBeOnTheScreen();
+  expect(screen.getByText("Couldn't save tournament")).toBeOnTheScreen();
+  expect(screen.getByText("Not ready to publish. Add a location.")).toBeOnTheScreen();
   expect(router.replace).not.toHaveBeenCalled();
+
+  await press("OK");
+  await waitFor(() => expect(screen.queryByTestId("confirm-dialog")).not.toBeOnTheScreen());
 });
 
 // Both Save draft buttons (top and bottom) refuse to leave an unsaved division.
@@ -213,8 +229,13 @@ it.each([0, 1])(
 
     await userEvent.press(screen.getAllByRole("button", { name: "Save draft" })[which]);
 
+    expect(screen.getByTestId("confirm-dialog")).toBeOnTheScreen();
+    expect(screen.getByText("Couldn't save tournament")).toBeOnTheScreen();
     expect(screen.getByText("Save or cancel the division you're editing first.")).toBeOnTheScreen();
     expect(router.replace).not.toHaveBeenCalled();
+
+    await press("OK");
+    await waitFor(() => expect(screen.queryByTestId("confirm-dialog")).not.toBeOnTheScreen());
   },
 );
 

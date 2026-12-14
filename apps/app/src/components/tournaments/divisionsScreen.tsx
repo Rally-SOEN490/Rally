@@ -15,6 +15,7 @@ import { StepHeader } from "./stepHeader";
 import { GREEN, styles } from "./styles";
 import { useDivisions, type DivisionsState } from "./useDivisions";
 import { useLeaveConfirmation } from "./useLeaveConfirmation";
+import { ConfirmDialog } from "./confirmDialog";
 
 const copy = tournamentCopy.divisions;
 
@@ -54,11 +55,6 @@ function DivisionsStep({ tournament }: { tournament: OrganizerTournament }) {
           />
           <Text style={styles.intro}>{copy.intro}</Text>
           <DivisionList state={state} />
-          {!!state.error && (
-            <Text style={styles.error} accessibilityLiveRegion="polite">
-              {state.error}
-            </Text>
-          )}
           <Footer
             state={state}
             onSaveDraft={leave}
@@ -66,6 +62,14 @@ function DivisionsStep({ tournament }: { tournament: OrganizerTournament }) {
           />
         </ScrollView>
       </KeyboardAvoidingView>
+      <ConfirmDialog
+        visible={!!state.error}
+        title={tournamentCopy.setup.saveErrorTitle}
+        message={state.error}
+        confirmLabel={tournamentCopy.setup.ok}
+        onCancel={state.clearError}
+        onConfirm={state.clearError}
+      />
       {guard.dialog}
     </SafeAreaView>
   );

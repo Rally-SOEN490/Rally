@@ -141,6 +141,7 @@ export function useDivisions(initial: OrganizerTournament) {
       return user ? run(() => publishTournament(user, tournament.id)) : false;
     },
     setError,
+    clearError: () => setError(""),
   };
 }
 
