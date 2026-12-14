@@ -165,6 +165,7 @@ export type RegisteredTeam = {
   openToJoinRequests: boolean;
   players: TeamPlayer[];
   paid?: boolean;
+  paidAt?: string | null;
 };
 
 export type TeamListDivision = {
@@ -188,6 +189,14 @@ export type TeamList = {
 export const getRegisteredTeams = (user: User, tournamentId: string): Promise<TeamList> =>
   request(user, "GET", `/tournaments/${tournamentId}/teams`);
 
+export const setRegisteredTeamPaid = (
+  user: User,
+  tournamentId: string,
+  teamId: string,
+  paid: boolean,
+): Promise<{ paid: boolean; paidAt: string | null }> =>
+  request(user, "PATCH", `/tournaments/${tournamentId}/teams/${teamId}/payment`, { paid });
+
 // How many "Empty spot" rows a division shows: 10 of 15 teams leaves 5.
 export const emptySpotsIn = (division: TeamListDivision) =>
   Math.max(0, division.maxTeams - division.teams.length);
@@ -210,6 +219,7 @@ export type JoinRequest = {
 export type TeamPage = {
   id: string;
   name: string;
+  paid?: boolean;
   openToJoinRequests: boolean;
   tournament: { id: string; name: string };
   division: { id: string; name: string };

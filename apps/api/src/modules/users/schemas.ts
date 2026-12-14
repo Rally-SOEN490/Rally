@@ -2,6 +2,7 @@
 // AI contribution: 50% or more AI-generated
 
 import { interestCategories, interestKeys } from "../../../../shared/interests.ts";
+import { uuid } from "../../request-schemas.ts";
 
 // Request schemas for the user routes. Fastify checks requests against them
 // before the service runs.
@@ -61,6 +62,13 @@ export const directoryQuerySchema = {
   type: "object",
   additionalProperties: false,
   properties: {},
+} as const;
+
+// GET /users/:id. A malformed ID is a bad request (400), not a missing player.
+export const playerParamsSchema = {
+  type: "object",
+  required: ["id"],
+  properties: { id: uuid },
 } as const;
 
 export const registerBodySchema = {

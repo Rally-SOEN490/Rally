@@ -6,8 +6,9 @@ import { useEffect, useState } from "react";
 import { apiErrorMessage } from "@/lib/api";
 import {
   applyToBeOrganizer,
-  getMyOrganizerApplication,
+  getMyOrganizerRequest,
   normalizeLink,
+  type MyOrganizerRequest,
   type OrganizerApplication,
 } from "@/lib/organizer-applications";
 import { useSession } from "@/lib/session";
@@ -17,7 +18,7 @@ import type { ApplicationDraft } from "./applicationForm";
 type Loaded =
   | { kind: "loading" }
   | { kind: "failed"; message: string }
-  | { kind: "ready"; application: OrganizerApplication | null };
+  | ({ kind: "ready" } & MyOrganizerRequest);
 
 const emptyDraft: ApplicationDraft = { description: "", link: "" };
 
@@ -29,8 +30,8 @@ function useLatestApplication(user: User | null) {
   useEffect(() => {
     if (!user) return;
     let isCurrent = true;
-    getMyOrganizerApplication(user).then(
-      (application) => isCurrent && setLoaded({ kind: "ready", application }),
+    getMyOrganizerRequest(user).then(
+      (mine) => isCurrent && setLoaded({ kind: "ready", ...mine }),
       (failure) => isCurrent && setLoaded({ kind: "failed", message: apiErrorMessage(failure) }),
     );
     return () => {
@@ -64,7 +65,7 @@ export function useOrganizerRequest() {
       const description = draft.description.trim();
       const application = await applyToBeOrganizer(user, { description, link });
       // Only now, with the server's answer, does the sheet say the request was sent.
-      setLoaded({ kind: "ready", application });
+      setLoaded({ kind: "ready", application, applicationsOpen: true });
       setEditing(false);
       setDraft(emptyDraft);
     } catch (failure) {

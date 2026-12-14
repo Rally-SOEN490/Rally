@@ -200,13 +200,6 @@ export const tournamentCopy = {
     tabs: { pools: "Pools", playoffs: "Playoffs", schedule: "Schedule" },
     // A division's chip once that part is done, read out by screen readers.
     tabDone: (tab: string) => `${tab}, done`,
-    // What the Schedule tab will hold, until it is built.
-    soon: {
-      schedule: {
-        title: "The schedule is coming soon",
-        message: "Plan when and on which court each match is played.",
-      },
-    },
     // Loading a division's pools and playoffs.
     loading: "Loading the game set up…",
     retry: "Try again",
@@ -394,6 +387,18 @@ export const tournamentCopy = {
     captain: (name: string) => `${name}, captain`,
     paid: "Paid",
     unpaid: "Unpaid",
+    saving: "Saving…",
+    paidAction: (team: string, paid: boolean) => `Mark ${team} as ${paid ? "paid" : "unpaid"}`,
+    markPaidTitle: (team: string) => `Mark “${team}” as paid?`,
+    markPaidMessage:
+      "Payment is handled outside Rally. Only mark this once you have received it. You can undo this later.",
+    markUnpaidTitle: (team: string) => `Mark “${team}” as unpaid?`,
+    markUnpaidMessage: (date: string) =>
+      `It was marked paid on ${date}. Use this if it was marked paid by mistake.`,
+    markUnpaidMessageWithoutDate: "This team is marked as paid. You can mark it paid again later.",
+    confirmPaid: "Mark as paid",
+    confirmUnpaid: "Mark as unpaid",
+    cancel: "Cancel",
     // A spot no team has taken yet.
     empty: "Empty spot",
     openTeam: (team: string) => `Open ${team}'s page`,
@@ -410,6 +415,8 @@ export const tournamentCopy = {
     players: (count: number) => `${count} ${count === 1 ? "player" : "players"}`,
     youreCaptain: "You're the captain",
     youreOnIt: "You're on this team",
+    paid: "Paid",
+    unpaid: "Unpaid",
     openTitle: "Open to join requests",
     openDetail: "You can change this anytime",
     closedDetail: "Players can't ask to join",

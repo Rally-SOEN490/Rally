@@ -42,6 +42,9 @@ type Dependencies = {
   applications: OrganizerApplicationRepository;
   applicants: Applicants;
   enqueueEmails: (emails: NewEmail[], transaction: Prisma.TransactionClient) => Promise<void>;
+  // False when no email could go out: new applications are refused, so a review
+  // link is never created that nobody can receive.
+  open: boolean;
   reviewerEmails: string[];
   appUrl: string;
   // Called after emails are saved, to send them right away instead of at the next check.
@@ -78,6 +81,13 @@ const toReviewResponse = ({ user, ...application }: ApplicationWithApplicant): R
 const httpError = (statusCode: number, message: string) =>
   Object.assign(new Error(message), { statusCode });
 
+// app.ts hides the message of a server error unless it is marked `expose`.
+const applicationsTurnedOff = () =>
+  Object.assign(
+    httpError(503, "Rally isn't taking organizer requests right now. Try again later."),
+    { expose: true },
+  );
+
 const isUniqueViolation = (error: unknown) =>
   typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
 
@@ -105,6 +115,7 @@ const apply = async (
   firebaseUid: string,
   form: { description: string; link?: string | null },
 ) => {
+  if (!deps.open) throw applicationsTurnedOff();
   const applicant = await findApplicant(deps, firebaseUid);
   if (applicant.role !== "PLAYER") throw httpError(409, "You're already an organizer.");
 

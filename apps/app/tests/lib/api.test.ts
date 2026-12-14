@@ -9,6 +9,7 @@ import {
   apiErrorMessage,
   deleteMyAccount,
   getMyAccount,
+  getPlayerProfile,
   getPlayers,
   removeMyProfilePhoto,
   saveNewUser,
@@ -248,6 +249,35 @@ describe("getPlayers", () => {
       headers: { Authorization: "Bearer the-token" },
       body: undefined,
     });
+  });
+});
+
+describe("getPlayerProfile", () => {
+  it("loads another player's profile with the signed-in user's token", async () => {
+    const profile = { ...account, id: "lea", shownBadges: [] };
+    respond(200, profile);
+
+    await expect(getPlayerProfile(user, "lea")).resolves.toEqual(profile);
+    expect(fetch).toHaveBeenCalledWith("http://localhost:3000/users/lea", {
+      method: "GET",
+      headers: { Authorization: "Bearer the-token" },
+      body: undefined,
+    });
+  });
+
+  it("keeps the ID inside one part of the address", async () => {
+    respond(200, account);
+
+    await getPlayerProfile(user, "a/b?c");
+    expect(fetch).toHaveBeenCalledWith("http://localhost:3000/users/a%2Fb%3Fc", expect.anything());
+  });
+
+  it("fails with a 404 ApiError for a player who doesn't exist", async () => {
+    respond(404, { message: "Player not found." });
+
+    await expect(getPlayerProfile(user, "gone")).rejects.toEqual(
+      new ApiError(404, "Player not found."),
+    );
   });
 });
 

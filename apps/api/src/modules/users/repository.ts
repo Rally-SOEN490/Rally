@@ -162,6 +162,9 @@ export const createUserRepository = (db: Database) => ({
   findByFirebaseUid: (firebaseUid: string) =>
     db.user.findUnique({ where: { firebaseUid }, include: includeBadges }),
 
+  // Another player's profile, by their Rally ID.
+  findById: (id: string) => db.user.findUnique({ where: { id }, include: includeBadges }),
+
   // Leaves an existing user unchanged, so retrying a sign-up is safe, even when
   // two requests arrive at the same moment (for example, a double tap).
   createIfMissing: async (user: NewUser) => {

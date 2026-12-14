@@ -8,12 +8,18 @@ import type { Database } from "../../db.ts";
 import type { ProfilePhotoStorage } from "./photo-storage.ts";
 import { profilePhotoMaxBytes, profilePhotoTypes } from "./photo-storage.ts";
 import { createUserRepository, type ProfileChanges } from "./repository.ts";
-import { directoryQuerySchema, profileChangesBodySchema, registerBodySchema } from "./schemas.ts";
+import {
+  directoryQuerySchema,
+  playerParamsSchema,
+  profileChangesBodySchema,
+  registerBodySchema,
+} from "./schemas.ts";
 import { createUserService, type AccountTeams } from "./service.ts";
 
 type RegisterBody = { displayName: string; ageConfirmed: true };
 
 const noAccount = { message: "No Rally account found." };
+const noPlayer = { message: "Player not found." };
 const photosNotConfigured = { message: "Profile photo uploads are not configured." };
 
 // Sends the user, or 404 when the person has no Rally account.
@@ -56,6 +62,14 @@ export const userRoutes: FastifyPluginAsync<{
 
   app.get("/me", async (request, reply) =>
     sendUserOrNotFound(await users.getCurrent(request.firebaseUid), reply),
+  );
+
+  // Another player's profile.
+  app.get<{ Params: { id: string } }>(
+    "/:id",
+    { schema: { params: playerParamsSchema } },
+    async (request, reply) =>
+      (await users.getProfile(request.params.id)) ?? reply.code(404).send(noPlayer),
   );
 
   app.patch<{ Body: ProfileChanges }>(

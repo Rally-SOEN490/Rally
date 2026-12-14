@@ -223,6 +223,8 @@ model Tournament {
   // points in docs/architecture/tournaments.md).
   organizer            User             @relation(fields: [organizerId], references: [id], onDelete: Cascade)
   divisions            Division[]
+  // Its draft schedule (RALLY-83), and later its published one (RALLY-217).
+  schedules            Schedule[]
 
   @@index([organizerId, createdAt])
   @@index([status, startsAt])
@@ -251,6 +253,7 @@ model Division {
   pools         Pool[]
   playoff       Playoff?
   playoffRounds PlayoffRoundFormat[]
+  scheduleSlots ScheduleSlot[]
 
   @@unique([tournamentId, name])
   // Lets a team point at its division and tournament together, so the database
@@ -282,6 +285,8 @@ model Team {
   joinRequests TeamJoinRequest[]
   // Its pool and seed in the division's assignment (RALLY-79). At most one.
   poolSlots    PoolTeam[]
+  // The matches it referees (RALLY-83).
+  refereeSlots ScheduleSlot[]
 
   @@unique([tournamentId, nameKey])
   // Lets a member row repeat the team's tournament (see TeamMember).
@@ -452,4 +457,75 @@ model PlayoffRoundFormat {
 
   @@id([divisionId, round])
   @@map("playoff_round_formats")
+}
+
+// ---------- Schedule (RALLY-83) ----------
+// See docs/architecture/scheduling.md. The divisions of a tournament share its
+// courts, so a tournament has one schedule, not one per division.
+
+enum ScheduleStatus {
+  DRAFT
+  // Players see it. Comes with RALLY-217 (Publish the schedule).
+  PUBLISHED
+
+  @@map("schedule_status")
+}
+
+// A tournament's schedule and the options it was generated with. One draft per
+// tournament for now; publishing (RALLY-217) adds the published copy.
+model Schedule {
+  id               String         @id @default(uuid()) @db.Uuid
+  tournamentId     String         @map("tournament_id") @db.Uuid
+  status           ScheduleStatus
+  // On: a team that isn't playing referees each pool match. Off: the organizer
+  // has referees, so the schedule assigns none.
+  teamReferees     Boolean        @map("team_referees")
+  // The most matches a team plays in one day (RALLY-301). Null means no limit.
+  maxMatchesPerDay Int?           @map("max_matches_per_day")
+  generatedAt      DateTime       @map("generated_at") @db.Timestamptz
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  tournament       Tournament     @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  days             ScheduleDay[]
+  slots            ScheduleSlot[]
+
+  @@unique([tournamentId, status])
+  @@map("schedules")
+}
+
+// The hours the courts are available on one day, e.g. Sat 9:00 to 18:00.
+model ScheduleDay {
+  scheduleId String   @map("schedule_id") @db.Uuid
+  startsAt   DateTime @map("starts_at") @db.Timestamptz
+  endsAt     DateTime @map("ends_at") @db.Timestamptz
+  schedule   Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@id([scheduleId, startsAt])
+  @@map("schedule_days")
+}
+
+// When and where one match is played, and who referees it. A match that didn't
+// fit has no court or times, and says why. Matches aren't stored yet, so the
+// match is its key (see modules/scheduling/matches.ts).
+model ScheduleSlot {
+  scheduleId        String    @map("schedule_id") @db.Uuid
+  matchKey          String    @map("match_key")
+  divisionId        String    @map("division_id") @db.Uuid
+  // 1 to Tournament.courts.
+  court             Int?
+  startsAt          DateTime? @map("starts_at") @db.Timestamptz
+  endsAt            DateTime? @map("ends_at") @db.Timestamptz
+  refereeTeamId     String?   @map("referee_team_id") @db.Uuid
+  // Generating again keeps a locked match where it is (RALLY-302).
+  locked            Boolean   @default(false)
+  unscheduledReason String?   @map("unscheduled_reason")
+  schedule          Schedule  @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  division          Division  @relation(fields: [divisionId], references: [id], onDelete: Cascade)
+  refereeTeam       Team?     @relation(fields: [refereeTeamId], references: [id], onDelete: SetNull)
+
+  @@id([scheduleId, matchKey])
+  @@index([scheduleId, court, startsAt])
+  @@index([divisionId])
+  @@index([refereeTeamId])
+  @@map("schedule_slots")
 }

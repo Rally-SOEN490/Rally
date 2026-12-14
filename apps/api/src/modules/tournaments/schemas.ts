@@ -57,6 +57,20 @@ export const divisionParams = {
   properties: { id: uuid, divisionId: uuid },
 } as const;
 
+export const teamParams = {
+  type: "object",
+  required: ["id", "teamId"],
+  properties: { id: uuid, teamId: uuid },
+} as const;
+
+export const teamPaidBody = {
+  type: "object",
+  additionalProperties: false,
+  propertyNames: { enum: ["paid"] },
+  required: ["paid"],
+  properties: { paid: { type: "boolean" } },
+} as const;
+
 // At least one field, and only known ones (unknown fields are an error, not ignored).
 const changes = (properties: Record<string, unknown>) => ({
   type: "object",

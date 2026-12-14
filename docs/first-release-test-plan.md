@@ -113,7 +113,9 @@ the test account or inbox described by each runner script.
 
   The runner creates a unique player account using `MAESTRO_EMAIL_BASE` and
   `MAESTRO_TEST_PASSWORD` from `apps/app/.env.local`. Email verification uses
-  the configured Gmail account on the emulator.
+  the configured Gmail account on the emulator. The API needs `RESEND_API_KEY`
+  or `EMAIL_DELIVERY=log` in `apps/api/.env`; without either, the sheet says
+  requests are paused.
 
 Organizer tournament-draft E2E is excluded because the account must first be
 approved by a separate organizer. Draft setup remains covered by component and

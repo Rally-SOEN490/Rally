@@ -21,6 +21,7 @@ import { TournamentDirectory } from "@/components/tournamentDirectory";
 import { TournamentFiltersSheet } from "@/components/tournamentFilters";
 import { colors } from "@/constants/rallyTheme";
 import { tournamentPaths } from "@/lib/organizer-tournaments";
+import { playerProfilePath } from "@/lib/player-profile";
 import { useSearchFonts } from "@/lib/search-fonts";
 import { useSession } from "@/lib/session";
 import { filterTournaments, type Tournament } from "@/lib/tournaments";
@@ -36,6 +37,8 @@ type SearchTab = (typeof TABS)[number]["value"];
 let lastSelectedTab: SearchTab = "tournaments";
 
 const openTournament = (tournament: Tournament) => router.push(tournamentPaths.page(tournament.id));
+// The directory leaves out the viewer, so this is always someone else's profile.
+const openPlayer = (id: string) => router.push(playerProfilePath(id));
 
 // The search field, the current mode’s filter button, and the tabs.
 function SearchControls({
@@ -138,6 +141,7 @@ function SearchResults({
           retry={players.retry}
           clearSearch={clearSearch}
           fonts={fonts}
+          onOpenPlayer={openPlayer}
         />
       )}
     </>

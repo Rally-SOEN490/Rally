@@ -114,7 +114,7 @@ The unique indexes back these checks up; if one is ever hit, the answer is 409, 
 
 `myTeamId` and `pendingTeamIds` (the teams the caller asked to join) and each team's `openToJoinRequests` are for Join a team (RALLY-38).
 
-In the app, the organizer's **Registered teams** button on the tournament page opens `tournaments/[id]/teams`, following the Figma "Registered teams (10/15)" frame: the count, "Verdun Winter Cup · in order of registration", numbered team cards with their players as chips (the captain's tinted, with a shield), Paid or Unpaid, then a dashed numbered **Empty spot** for each open spot (10 of 15 teams shows 5). With several divisions, each gets a header with its own count. A card opens the team's page.
+In the app, the organizer's **Registered teams** button on the tournament page opens `tournaments/[id]/teams`, following the Figma "Registered teams (10/15)" frame: the count, "Verdun Winter Cup · in order of registration", numbered team cards with their players as chips (the captain's tinted, with a shield), Paid or Unpaid, then a dashed numbered **Empty spot** for each open spot (10 of 15 teams shows 5). With several divisions, each gets a header with its own count. A card's header opens the team's page; a player's chip opens their profile ([player profiles](player-profiles.md)).
 
 ## Team page (RALLY-46)
 
@@ -122,7 +122,7 @@ In the app, the organizer's **Registered teams** button on the tournament page o
 
 Any logged-in account sees a team in a published tournament. Drafts have no teams, so a draft, an unknown team or a team from another tournament answers 404.
 
-The app's `tournaments/[id]/teams/[teamId]` follows the Figma "T1 · Team page · captain" frame, in the app's light style: the tournament and division, the name, "3 players · You're the captain", and the roster with initials, "(you)" and a Captain tag. It opens from Registered teams, Join a team, the viewer's requests and the "You're on…" bar on the tournament page.
+The app's `tournaments/[id]/teams/[teamId]` follows the Figma "T1 · Team page · captain" frame, in the app's light style: the tournament and division, the name, "3 players · You're the captain", and the roster with initials, "(you)" and a Captain tag. Each roster row, and each player in the captain's requests, opens that player's profile ([player profiles](player-profiles.md)). It opens from Registered teams, Join a team, the viewer's requests and the "You're on…" bar on the tournament page.
 
 ## Join requests (RALLY-38)
 
@@ -178,7 +178,7 @@ Both lock the tournament like a sign-up, so they can't race a join request being
 | The captain removing themselves        | 409 "You can't remove yourself. Leave the team instead."                                                         |
 | Removing someone who isn't on the team | 404 "This player isn't on the team."                                                                             |
 
-The team page sends `rostersLocked`. In the app, its players see **Leave team** at the bottom of the team page (the only player, and everyone once the roster locks, see why not instead), and the captain sees **Remove** beside each other player. Both ask first with the app's confirmation dialog; leaving goes back to the tournament page. The Figma has no screens for these, so they follow the team page and the dialogs used elsewhere in the app. Telling the player they were removed is the notifications story (RALLY-121 #143).
+The team page sends `rostersLocked`. In the app, its players see **Leave team** at the bottom of the team page (the only player, and everyone once the roster locks, see why not instead), and the captain sees **Remove** beside each other player. Both ask first with the app's confirmation dialog; leaving goes back to the tournament page. Once sign-ups have closed, the dialogs warn that it's for good: the player can't sign up or join another team in that tournament again. The Figma has no screens for these, so they follow the team page and the dialogs used elsewhere in the app. Telling the player they were removed is the notifications story (RALLY-121 #143).
 
 ## App
 
@@ -197,3 +197,4 @@ Following the Nov 2 "Player sign-up" mock-ups (C1, A2):
 - **The organizer deleting their account** still deletes their tournaments, now with every team signed up in them. This needs a decision before Release 1 (see the note in `tournaments.md`).
 - **The captain deleting their account** hands the team to the player who joined it next (RALLY-38). A team left with nobody is still deleted; once teams have results, deleting an empty team would erase match history, so this must change then (see the "Deleted player" note in `users/service.ts`).
 - Name-only teammates (RALLY-62 #84) will need `team_members.user_id` to become optional.
+

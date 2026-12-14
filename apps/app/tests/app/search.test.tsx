@@ -159,6 +159,20 @@ it("fetches and displays players when the Players tab is selected", async () => 
   expect(screen.getByText("Sam Lee")).toBeOnTheScreen();
 });
 
+it("opens a player's profile from their name or View profile", async () => {
+  jest.mocked(getPlayers).mockResolvedValue(players);
+  await render(<SearchScreen />);
+  await userEvent.press(screen.getByRole("tab", { name: "Players" }));
+  await screen.findByText("Alex Kim");
+
+  await userEvent.press(screen.getByRole("link", { name: "Alex Kim" }));
+  expect(router.push).toHaveBeenLastCalledWith("/players/1");
+
+  await userEvent.press(screen.getByRole("button", { name: "View profile: Sam Lee" }));
+  expect(router.push).toHaveBeenLastCalledWith("/players/2");
+  expect(screen.getByText("Messaging is coming soon.")).toBeOnTheScreen();
+});
+
 it("filters player names using the search bar", async () => {
   jest.mocked(getPlayers).mockResolvedValue(players);
 

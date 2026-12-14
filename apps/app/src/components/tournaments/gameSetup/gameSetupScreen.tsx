@@ -1,11 +1,9 @@
 // Copyright (c) 2026 Rally. All rights reserved.
 // AI contribution: 50% or more AI-generated
 
-import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Text, View } from "react-native";
 import { SegmentedToggle } from "@/components/searchToggle";
 import {
   playoffDraftChanged,
@@ -18,12 +16,11 @@ import { tournamentPaths } from "@/lib/organizer-tournaments";
 import type { OrganizerPage } from "@/lib/tournaments";
 import { tournamentCopy } from "@/translations/tournaments.en";
 import { BackButton, PageStatus } from "../page/loadPage";
-import { pageStyles } from "../page/pageStyles";
-import { GREEN } from "../styles";
 import { useLeaveConfirmation } from "../useLeaveConfirmation";
 import { useSavedNotice } from "./parts";
 import { PlayoffsTab } from "./playoffsTab";
 import { PoolsTab } from "./poolsTab";
+import { ScheduleTab } from "./scheduleTab";
 import { takePendingNotice } from "./roundFormatScreen";
 import { gameSetupStyles as styles } from "./styles";
 import { useDivisionSetup } from "./useDivisionSetup";
@@ -34,20 +31,6 @@ export const GAME_SETUP_TABS = ["pools", "playoffs", "schedule"] as const;
 export type GameSetupTab = (typeof GAME_SETUP_TABS)[number];
 
 const TAB_OPTIONS = GAME_SETUP_TABS.map((tab) => ({ value: tab, label: copy.tabs[tab] }));
-
-// Holds the Schedule tab's place until its story is built.
-function ComingSoonTab() {
-  const { title, message } = copy.soon.schedule;
-  return (
-    <View style={styles.soonCard} accessibilityLiveRegion="polite">
-      <View style={styles.soonIcon}>
-        <Ionicons name="calendar-outline" size={26} color={GREEN} />
-      </View>
-      <Text style={styles.soonTitle}>{title}</Text>
-      <Text style={styles.soonMessage}>{message}</Text>
-    </View>
-  );
-}
 
 // Back to where it was opened from. Opened directly, as from a link on the
 // web, it goes to the list of divisions, or to the tournament's page when
@@ -165,25 +148,16 @@ function GameSetupTabs({ id, divisionId, page, setup, setSetup, refresh, initial
           header={header(copy.playoffs.subtitle(registered, pools.length))}
         />
       )}
-      {tab === "schedule" && <ScheduleTab header={header(copy.teamsRegistered(registered))} />}
+      {tab === "schedule" && (
+        <ScheduleTab id={id} divisionId={divisionId} header={header} saved={saved} />
+      )}
       {leave.dialog}
     </>
   );
 }
 
-function ScheduleTab({ header }: { header: ReactNode }) {
-  return (
-    <SafeAreaView edges={["top"]} style={pageStyles.screen}>
-      <ScrollView contentContainerStyle={pageStyles.content}>
-        {header}
-        <ComingSoonTab />
-      </ScrollView>
-    </SafeAreaView>
-  );
-}
-
 // One division's Game set up (RALLY-281): its pools (RALLY-79), playoffs
-// (RALLY-81) and schedule, one tab each. It opens on Pools, or on the tab
+// (RALLY-81) and schedule (RALLY-83), one tab each. It opens on Pools, or on the tab
 // in the address (?tab=playoffs).
 export function GameSetupScreen({
   id,

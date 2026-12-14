@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Rally. All rights reserved.
 // AI contribution: 50% or more AI-generated
 
+import type { Config } from "../../config.ts";
 import type { EmailOutbox, QueuedEmail } from "./outbox.ts";
 
 // Sends one email. Throws if it wasn't accepted, so the sender tries again later.
@@ -30,15 +31,15 @@ export const resendTransport =
     if (!response.ok) throw new Error(`Resend answered ${response.status}`);
   };
 
-// For local development without a Resend key: prints the email instead. The
-// email can contain a review link, so loadConfig refuses to start a production
-// server (NODE_ENV=production) without a key, and this never runs there.
+// For local development, only when the developer sets EMAIL_DELIVERY=log: prints
+// the email instead. The email can contain a review link, so nothing is printed
+// without that opt-in (see loadConfig), and production refuses it.
 export const logTransport =
   (print: (text: string) => void): EmailTransport =>
   async (email) =>
     print(
       [
-        "─── Email not sent (RESEND_API_KEY is not set) ───",
+        "────── Email not sent (EMAIL_DELIVERY=log) ───────",
         `To: ${email.recipient}`,
         `Subject: ${email.subject}`,
         "",
@@ -46,6 +47,17 @@ export const logTransport =
         "──────────────────────────────────────────────────",
       ].join("\n"),
     );
+
+// The transport for the configured delivery, or null when emails are off: then
+// nothing is sent or printed, and organizer applications are turned off.
+export const emailTransport = (
+  settings: Config["email"],
+  print: (text: string) => void,
+): EmailTransport | null => {
+  if (settings.delivery === "resend") return resendTransport(settings.resendApiKey, settings.from);
+  if (settings.delivery === "log") return logTransport(print);
+  return null;
+};
 
 const batchSize = 10;
 export const maxAttempts = 8;
@@ -55,19 +67,30 @@ export const retryDelayMs = (attempts: number) => Math.min(2 ** (attempts - 1), 
 
 type SenderOptions = {
   outbox: EmailOutbox;
-  transport: EmailTransport;
+  // Null when emails are off: nothing is sent, but old emails are still given up on.
+  transport: EmailTransport | null;
+  // An email still unsent this long after it was queued is given up on and its
+  // body cleared, so a link in it isn't kept, or sent once it has expired.
+  maxAgeMs: number;
   now?: () => Date;
   // Told about each failed attempt. Gets the outbox ID, never the email itself.
   onError?: (id: string, error: unknown) => void;
 };
 
+const giveUpOnOldEmails = ({ outbox, maxAgeMs, now = () => new Date() }: SenderOptions) => {
+  const time = now();
+  return outbox.failUnsentBefore(
+    new Date(time.getTime() - maxAgeMs),
+    time,
+    "Not sent in time: any link in it has expired",
+  );
+};
+
 // Sends one batch of due emails. Returns how many it claimed.
-const deliverBatch = async ({
-  outbox,
-  transport,
-  now = () => new Date(),
-  onError = () => {},
-}: SenderOptions) => {
+const deliverBatch = async (
+  transport: EmailTransport,
+  { outbox, now = () => new Date(), onError = () => {} }: SenderOptions,
+) => {
   const emails = await outbox.claimDue(now(), batchSize);
   for (const email of emails) {
     try {
@@ -91,9 +114,10 @@ export const createEmailSender = (options: SenderOptions) => {
   let callsWhileRunning = false;
 
   return {
-    // Sends every email that is due. Safe to call often and from several places:
-    // a call made while a run is going on doesn't start a second one; the run
-    // goes round once more instead, so it also sends what was queued meanwhile.
+    // Gives up on emails that are too old, then sends every email that is due.
+    // Safe to call often and from several places: a call made while a run is
+    // going on doesn't start a second one; the run goes round once more
+    // instead, so it also sends what was queued meanwhile.
     deliverDue: () => {
       if (running) {
         callsWhileRunning = true;
@@ -101,9 +125,11 @@ export const createEmailSender = (options: SenderOptions) => {
       }
       running = (async () => {
         try {
+          const { transport } = options;
           do {
             callsWhileRunning = false;
-            while ((await deliverBatch(options)) === batchSize);
+            await giveUpOnOldEmails(options);
+            if (transport) while ((await deliverBatch(transport, options)) === batchSize);
           } while (callsWhileRunning);
         } finally {
           running = null;

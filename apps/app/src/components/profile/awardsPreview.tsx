@@ -32,7 +32,7 @@ function BadgeProgress({ badge }: { badge: Badge }) {
   );
 }
 
-function AwardBadge({ badge, onPress }: { badge: Badge; onPress: () => void }) {
+export function AwardBadge({ badge, onPress }: { badge: Badge; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"

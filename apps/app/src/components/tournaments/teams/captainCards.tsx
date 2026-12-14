@@ -2,11 +2,14 @@
 // AI contribution: 50% or more AI-generated
 
 import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Switch, Text, View } from "react-native";
 import { apiErrorMessage } from "@/lib/api";
+import { playerProfilePath } from "@/lib/player-profile";
 import { useSession } from "@/lib/session";
 import { answerJoinRequest, setTeamOpen, type JoinRequest, type TeamPage } from "@/lib/tournaments";
+import { playerProfileCopy as profileCopy } from "@/translations/player-profile.en";
 import { tournamentCopy } from "@/translations/tournaments.en";
 import { GREEN, LIME } from "../styles";
 import { pageStyles } from "../page/pageStyles";
@@ -69,6 +72,26 @@ export function OpenSwitchCard({
   );
 }
 
+// The player who asked and their message. Opens their profile, so the captain
+// can see who they are before answering.
+function Requester({ request }: { request: JoinRequest }) {
+  const name = request.player.displayName;
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityHint={profileCopy.openProfile(name)}
+      onPress={() => router.push(playerProfilePath(request.player.id))}
+      style={({ pressed }) => [teamStyles.requester, pressed && pageStyles.pressed]}
+    >
+      <Avatar name={name} />
+      <View style={teamStyles.personText}>
+        <Text style={[teamStyles.personName, { fontWeight: "700" }]}>{name}</Text>
+        {request.message && <Text style={teamStyles.message}>“{request.message}”</Text>}
+      </View>
+    </Pressable>
+  );
+}
+
 function RequestRow({
   request,
   busy,
@@ -83,11 +106,7 @@ function RequestRow({
   const name = request.player.displayName;
   return (
     <View style={[teamStyles.personRow, divided && teamStyles.divided]}>
-      <Avatar name={name} />
-      <View style={teamStyles.personText}>
-        <Text style={[teamStyles.personName, { fontWeight: "700" }]}>{name}</Text>
-        {request.message && <Text style={teamStyles.message}>“{request.message}”</Text>}
-      </View>
+      <Requester request={request} />
       {busy ? (
         <ActivityIndicator color={GREEN} />
       ) : (

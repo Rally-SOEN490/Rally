@@ -73,14 +73,19 @@ export const organizerApplicationRoutes: FastifyPluginAsync<{
   db: Database;
   verifyIdToken: VerifyIdToken;
   applicants: Applicants;
+  open?: boolean;
   reviewerEmails: string[];
   appUrl: string;
   onEmailsQueued?: () => void;
-}> = async (app, { db, verifyIdToken, applicants, reviewerEmails, appUrl, onEmailsQueued }) => {
+}> = async (
+  app,
+  { db, verifyIdToken, applicants, open = true, reviewerEmails, appUrl, onEmailsQueued },
+) => {
   const applications = createOrganizerApplicationService({
     applications: createOrganizerApplicationRepository(db),
     applicants,
     enqueueEmails: createEmailOutbox(db).enqueue,
+    open,
     reviewerEmails,
     appUrl,
     onEmailsQueued,
@@ -95,9 +100,11 @@ export const organizerApplicationRoutes: FastifyPluginAsync<{
       reply.code(201).send(await applications.apply(request.firebaseUid, request.body)),
   );
 
-  // The logged-in person's latest application, so the app can show its status.
+  // The logged-in person's latest application, so the app can show its status,
+  // and whether this server takes new applications, so it can say when it doesn't.
   app.get("/me", { preHandler: loggedIn }, async (request) => ({
     application: await applications.getLatest(request.firebaseUid),
+    applicationsOpen: open,
   }));
 
   // The review link's page. Reviewers don't log in: the token in the link is the

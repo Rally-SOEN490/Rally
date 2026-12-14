@@ -12,11 +12,11 @@ export type Config = {
     secretAccessKey: string;
     bucketName: string;
   } | null;
-  email: {
-    // Without a key, emails are printed in the API log instead of sent.
-    resendApiKey: string | null;
-    from: string;
-  };
+  // How emails go out. See readEmailSettings.
+  email:
+    | { delivery: "resend"; resendApiKey: string; from: string }
+    | { delivery: "log" }
+    | { delivery: "off" };
   // Who receives organizer applications. Empty means nobody is emailed.
   organizerReviewerEmails: string[];
   // The web app's address, used for links in emails.
@@ -54,20 +54,29 @@ const readEmailList = (name: string, value: string | undefined) => {
   return emails;
 };
 
-// Without a Resend key, emails are printed in the log, review links included.
-// A review link is enough to approve someone, so that is only allowed on a
-// developer's computer: a production server without a key refuses to start.
+// Emails contain review links, and a review link is enough to approve someone,
+// so printing them in the log is opt-in: a developer sets EMAIL_DELIVERY=log in
+// their own .env. With neither a Resend key nor that opt-in, no email goes out
+// and organizer applications are turned off. Production must send for real.
 const readEmailSettings = (env: NodeJS.ProcessEnv): Config["email"] => {
-  if (env.NODE_ENV === "production" && !env.RESEND_API_KEY)
+  const apiKey = env.RESEND_API_KEY;
+  const delivery = env.EMAIL_DELIVERY;
+  if (delivery && delivery !== "log")
+    throw new Error(`EMAIL_DELIVERY can only be "log" or empty, not "${delivery}".`);
+  if (apiKey && delivery) throw new Error("Set RESEND_API_KEY or EMAIL_DELIVERY=log, not both.");
+  if (env.NODE_ENV === "production" && !apiKey)
     throw new Error(
-      "RESEND_API_KEY is missing. In production it is required: without it, emails and their review links would be printed in the log.",
+      "RESEND_API_KEY is missing. In production it is required, and EMAIL_DELIVERY=log isn't allowed: printed emails contain review links.",
     );
-  return {
-    resendApiKey: env.RESEND_API_KEY || null,
-    // Resend's test sender. It only delivers to the Resend account's own address;
-    // set EMAIL_FROM to an address on a verified domain to email anyone.
-    from: env.EMAIL_FROM || "Rally <onboarding@resend.dev>",
-  };
+  if (apiKey)
+    return {
+      delivery: "resend",
+      resendApiKey: apiKey,
+      // Resend's test sender. It only delivers to the Resend account's own address;
+      // set EMAIL_FROM to an address on a verified domain to email anyone.
+      from: env.EMAIL_FROM || "Rally <onboarding@resend.dev>",
+    };
+  return { delivery: delivery ? "log" : "off" };
 };
 
 // Reads the API's settings from environment variables (locally, from the .env file).
