@@ -81,6 +81,7 @@ function RootNavigator() {
         <Stack.Screen name="tournaments/[id]/game-setup/[divisionId]/index" />
         <Stack.Screen name="tournaments/[id]/game-setup/[divisionId]/assign" />
         <Stack.Screen name="tournaments/[id]/game-setup/[divisionId]/rounds/[round]" />
+        <Stack.Screen name="tournaments/[id]/day" />
       </Stack.Protected>
     </Stack>
   );
