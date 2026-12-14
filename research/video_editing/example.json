@@ -1,0 +1,8 @@
+{
+  "recording_duration": 60,
+  "rallies": [
+    {"start": 10, "end": 20},
+    {"start": 22, "end": 30},
+    {"start": 45, "end": 50}
+  ]
+}
