@@ -501,7 +501,7 @@ function BracketGame({
     <>
       <Text style={styles.bracketLabel}>{label}</Text>
       {teams.map((team, index) => (
-        <View style={styles.bracketTeam} key={`${label}-${team}`}>
+        <View style={styles.bracketTeam} key={`${label}-${index}`}>
           <Text
             style={[
               styles.bracketTeamText,
@@ -516,7 +516,7 @@ function BracketGame({
               const isWinner = winner === match.teamIds[index];
               return (
                 <View
-                  key={`${label}-${team}-${setIndex}`}
+                  key={`${label}-${index}-${setIndex}`}
                   style={[styles.bracketScoreBox, isWinner && styles.bracketScoreBoxWinner]}
                 >
                   <Text
