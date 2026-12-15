@@ -128,13 +128,22 @@ it.each([
 
   await press("Save division");
 
-  expect(screen.getByTestId("confirm-dialog")).toBeOnTheScreen();
-  expect(screen.getByText("Couldn't save tournament")).toBeOnTheScreen();
-  expect(screen.getByText(message)).toBeOnTheScreen();
+  expect(screen.getByRole("alert")).toHaveTextContent(message);
+  expect(screen.queryByTestId("confirm-dialog")).not.toBeOnTheScreen();
   expect(addDivision).not.toHaveBeenCalled();
+});
 
-  await press("OK");
-  await waitFor(() => expect(screen.queryByTestId("confirm-dialog")).not.toBeOnTheScreen());
+it("shows a missing division name beside the form", async () => {
+  await open();
+  await press("Add division");
+  await userEvent.press(screen.getByRole("checkbox", { name: "A" }));
+  await userEvent.clear(screen.getByLabelText("Division name"));
+
+  await press("Save division");
+
+  expect(screen.getByRole("alert")).toHaveTextContent("Give the division a name.");
+  expect(screen.queryByTestId("confirm-dialog")).not.toBeOnTheScreen();
+  expect(addDivision).not.toHaveBeenCalled();
 });
 
 it("keeps the division open with its values when saving fails", async () => {
@@ -148,7 +157,7 @@ it("keeps the division open with its values when saving fails", async () => {
   await press("Save division");
 
   expect(await screen.findByTestId("confirm-dialog")).toBeOnTheScreen();
-  expect(screen.getByText("Couldn't save tournament")).toBeOnTheScreen();
+  expect(screen.getByText("Couldn't save division")).toBeOnTheScreen();
   expect(screen.getByText(/already has a division with that name/)).toBeOnTheScreen();
   expect(screen.getByLabelText("Division name")).toHaveDisplayValue("6v6 Co-ed A");
 
@@ -212,7 +221,7 @@ it("shows why the tournament can't be published yet", async () => {
   await userEvent.press(createButton());
 
   expect(await screen.findByTestId("confirm-dialog")).toBeOnTheScreen();
-  expect(screen.getByText("Couldn't save tournament")).toBeOnTheScreen();
+  expect(screen.getByText("Can't publish yet")).toBeOnTheScreen();
   expect(screen.getByText("Not ready to publish. Add a location.")).toBeOnTheScreen();
   expect(router.replace).not.toHaveBeenCalled();
 
@@ -229,13 +238,11 @@ it.each([0, 1])(
 
     await userEvent.press(screen.getAllByRole("button", { name: "Save draft" })[which]);
 
-    expect(screen.getByTestId("confirm-dialog")).toBeOnTheScreen();
-    expect(screen.getByText("Couldn't save tournament")).toBeOnTheScreen();
-    expect(screen.getByText("Save or cancel the division you're editing first.")).toBeOnTheScreen();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Save or cancel the division you're editing first.",
+    );
+    expect(screen.queryByTestId("confirm-dialog")).not.toBeOnTheScreen();
     expect(router.replace).not.toHaveBeenCalled();
-
-    await press("OK");
-    await waitFor(() => expect(screen.queryByTestId("confirm-dialog")).not.toBeOnTheScreen());
   },
 );
 

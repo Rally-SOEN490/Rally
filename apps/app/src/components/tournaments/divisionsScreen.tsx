@@ -31,7 +31,7 @@ export function DivisionsScreen({ id }: { id: string }) {
 function DivisionsStep({ tournament }: { tournament: OrganizerTournament }) {
   const state = useDivisions(tournament);
   // Everything is already saved; only an open, unsaved division needs a decision.
-  const leave = () => (state.draft ? state.setError(copy.finishEditing) : goToEvents());
+  const leave = () => (state.draft ? state.setValidationError(copy.finishEditing) : goToEvents());
   // Saved divisions are kept; only a division still open in the editor would be
   // lost, so the guard asks only then, however the screen is closed.
   const guard = useLeaveConfirmation(
@@ -64,7 +64,7 @@ function DivisionsStep({ tournament }: { tournament: OrganizerTournament }) {
       </KeyboardAvoidingView>
       <ConfirmDialog
         visible={!!state.error}
-        title={tournamentCopy.setup.saveErrorTitle}
+        title={state.errorTitle}
         message={state.error}
         confirmLabel={tournamentCopy.setup.ok}
         onCancel={state.clearError}

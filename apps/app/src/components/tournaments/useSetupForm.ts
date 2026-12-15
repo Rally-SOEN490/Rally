@@ -105,17 +105,19 @@ export function useSetupForm(tournament?: OrganizerTournament) {
   const [id, setId] = useState(tournament?.id);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [validationError, setValidationError] = useState("");
 
   // Resolves to the tournament's ID once the server has saved it, or null.
   const save = async (): Promise<string | null> => {
     if (!user || saving) return null;
     const fields = checkSetup(form);
     if (typeof fields === "string") {
-      setError(fields);
+      setValidationError(fields);
       return null;
     }
     setSaving(true);
     setError("");
+    setValidationError("");
     try {
       const saved = id
         ? await updateTournament(user, id, fields)
@@ -132,13 +134,15 @@ export function useSetupForm(tournament?: OrganizerTournament) {
     }
   };
 
-  const change = <K extends keyof SetupForm>(field: K, value: SetupForm[K]) =>
+  const change = <K extends keyof SetupForm>(field: K, value: SetupForm[K]) => {
+    setValidationError("");
     setForm((current) => ({ ...current, [field]: value }));
+  };
   const clearError = () => setError("");
 
   const hasUnsavedChanges = JSON.stringify(form) !== JSON.stringify(savedForm);
 
-  return { form, change, saving, error, clearError, save, hasUnsavedChanges };
+  return { form, change, saving, error, validationError, clearError, save, hasUnsavedChanges };
 }
 
 export type SetupFormState = ReturnType<typeof useSetupForm>;
