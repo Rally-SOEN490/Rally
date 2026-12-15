@@ -25,6 +25,11 @@ export function BasicsCard({ state }: { state: SetupFormState }) {
         maxLength={LIMITS.nameMaxLength}
         style={styles.input}
       />
+      {state.validationError === copy.nameRequired && (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {state.validationError}
+        </Text>
+      )}
       <Text style={styles.label}>{copy.location}</Text>
       <TextInput
         accessibilityLabel={copy.location}

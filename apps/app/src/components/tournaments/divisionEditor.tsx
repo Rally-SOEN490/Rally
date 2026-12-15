@@ -11,6 +11,17 @@ import type { DivisionDraft, DivisionsState } from "./useDivisions";
 
 const copy = tournamentCopy.divisions;
 
+function InlineError({ message }: { message: string | null }) {
+  return message ? (
+    <Text accessibilityRole="alert" style={styles.error}>
+      {message}
+    </Text>
+  ) : null;
+}
+
+const validationMessage = (state: DivisionsState, expected: string) =>
+  state.validationError === expected ? state.validationError : null;
+
 // The form for adding or editing one division.
 export function DivisionEditor({
   state,
@@ -55,7 +66,9 @@ export function DivisionEditor({
           />
         ))}
       </View>
+      <InlineError message={validationMessage(state, copy.needsLevel)} />
       <NameAndNumbers state={state} draft={draft} />
+      <InlineError message={validationMessage(state, copy.finishEditing)} />
       <EditorButtons state={state} />
     </View>
   );
@@ -72,6 +85,7 @@ function NameAndNumbers({ state, draft }: { state: DivisionsState; draft: Divisi
         maxLength={LIMITS.divisionNameMaxLength}
         style={styles.input}
       />
+      <InlineError message={validationMessage(state, copy.needsName)} />
       <View style={styles.row}>
         <View style={styles.flex}>
           <Text style={styles.label}>{copy.maxTeams}</Text>
@@ -97,6 +111,7 @@ function NameAndNumbers({ state, draft }: { state: DivisionsState; draft: Divisi
             keyboardType="decimal-pad"
             style={styles.input}
           />
+          <InlineError message={validationMessage(state, copy.invalidPrice)} />
         </View>
       </View>
       <View style={styles.note}>

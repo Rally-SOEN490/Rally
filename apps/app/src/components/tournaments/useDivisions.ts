@@ -2,7 +2,7 @@
 // AI contribution: 50% or more AI-generated
 
 import { useState } from "react";
-import { apiErrorMessage } from "@/lib/api";
+import { ApiError, apiErrorMessage } from "@/lib/api";
 import {
   addDivision,
   formatPrice,
@@ -73,10 +73,14 @@ function useTournamentRequests(initial: OrganizerTournament) {
   const [tournament, setTournament] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [errorTitle, setErrorTitle] = useState(tournamentCopy.setup.saveErrorTitle);
 
   // Runs one request; on success shows the tournament the server sent back.
   // On failure, the error shows and whatever was typed stays.
-  const run = async (send: () => Promise<OrganizerTournament>) => {
+  const run = async (
+    send: () => Promise<OrganizerTournament>,
+    title: string | ((failure: unknown) => string),
+  ) => {
     if (busy) return false;
     setBusy(true);
     setError("");
@@ -84,33 +88,40 @@ function useTournamentRequests(initial: OrganizerTournament) {
       setTournament(await send());
       return true;
     } catch (failure) {
+      setErrorTitle(typeof title === "string" ? title : title(failure));
       setError(apiErrorMessage(failure));
       return false;
     } finally {
       setBusy(false);
     }
   };
-  return { tournament, busy, error, setError, run };
+  return { tournament, busy, error, errorTitle, setError, run };
 }
 
 // The divisions step's state: the list, the division being edited, and publishing.
 export function useDivisions(initial: OrganizerTournament) {
   const { user } = useSession();
-  const { tournament, busy, error, setError, run } = useTournamentRequests(initial);
+  const { tournament, busy, error, errorTitle, setError, run } = useTournamentRequests(initial);
   const [draft, setDraft] = useState<DivisionDraft | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState("");
 
   const saveDraft = async () => {
     if (!draft || !user) return;
     const fields = checkDraft(draft);
-    if (typeof fields === "string") return setError(fields);
-    const saved = await run(() =>
-      draft.id
-        ? updateDivision(user, tournament.id, draft.id, fields)
-        : addDivision(user, tournament.id, fields),
+    if (typeof fields === "string") return setValidationError(fields);
+    const saved = await run(
+      () =>
+        draft.id
+          ? updateDivision(user, tournament.id, draft.id, fields)
+          : addDivision(user, tournament.id, fields),
+      copy.saveErrorTitle,
     );
     // A failed save keeps the draft open with everything typed.
-    if (saved) setDraft(null);
+    if (saved) {
+      setDraft(null);
+      setValidationError("");
+    }
   };
 
   return {
@@ -118,29 +129,49 @@ export function useDivisions(initial: OrganizerTournament) {
     draft,
     busy,
     error,
+    errorTitle,
+    validationError,
     removing,
     edit: (division?: Division) => {
       setError("");
+      setValidationError("");
       setDraft(division ? draftFrom(division) : withSuggestedName(newDraft()));
     },
-    change: (changes: Partial<DivisionDraft>) =>
-      setDraft((current) => current && withSuggestedName({ ...current, ...changes })),
-    cancel: () => setDraft(null),
+    change: (changes: Partial<DivisionDraft>) => {
+      setValidationError("");
+      setDraft((current) => current && withSuggestedName({ ...current, ...changes }));
+    },
+    cancel: () => {
+      setDraft(null);
+      setValidationError("");
+    },
     saveDraft,
     askRemove: setRemoving,
     remove: async (divisionId: string) => {
-      if (user && (await run(() => removeDivision(user, tournament.id, divisionId))))
+      if (
+        user &&
+        (await run(() => removeDivision(user, tournament.id, divisionId), copy.removeErrorTitle))
+      )
         setRemoving(null);
     },
     // Resolves to true once the server has published the tournament.
     publish: async () => {
       if (draft) {
-        setError(copy.finishEditing);
+        setValidationError(copy.finishEditing);
         return false;
       }
-      return user ? run(() => publishTournament(user, tournament.id)) : false;
+      return user
+        ? run(
+            () => publishTournament(user, tournament.id),
+            (failure) =>
+              failure instanceof ApiError && failure.status === 400
+                ? copy.publishBlockedTitle
+                : copy.publishErrorTitle,
+          )
+        : false;
     },
-    setError,
+    setValidationError,
+    clearError: () => setError(""),
   };
 }
 

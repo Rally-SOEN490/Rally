@@ -15,6 +15,7 @@ import { StepHeader } from "./stepHeader";
 import { GREEN, styles } from "./styles";
 import { useDivisions, type DivisionsState } from "./useDivisions";
 import { useLeaveConfirmation } from "./useLeaveConfirmation";
+import { ConfirmDialog } from "./confirmDialog";
 
 const copy = tournamentCopy.divisions;
 
@@ -30,7 +31,7 @@ export function DivisionsScreen({ id }: { id: string }) {
 function DivisionsStep({ tournament }: { tournament: OrganizerTournament }) {
   const state = useDivisions(tournament);
   // Everything is already saved; only an open, unsaved division needs a decision.
-  const leave = () => (state.draft ? state.setError(copy.finishEditing) : goToEvents());
+  const leave = () => (state.draft ? state.setValidationError(copy.finishEditing) : goToEvents());
   // Saved divisions are kept; only a division still open in the editor would be
   // lost, so the guard asks only then, however the screen is closed.
   const guard = useLeaveConfirmation(
@@ -54,11 +55,6 @@ function DivisionsStep({ tournament }: { tournament: OrganizerTournament }) {
           />
           <Text style={styles.intro}>{copy.intro}</Text>
           <DivisionList state={state} />
-          {!!state.error && (
-            <Text style={styles.error} accessibilityLiveRegion="polite">
-              {state.error}
-            </Text>
-          )}
           <Footer
             state={state}
             onSaveDraft={leave}
@@ -66,6 +62,14 @@ function DivisionsStep({ tournament }: { tournament: OrganizerTournament }) {
           />
         </ScrollView>
       </KeyboardAvoidingView>
+      <ConfirmDialog
+        visible={!!state.error}
+        title={state.errorTitle}
+        message={state.error}
+        confirmLabel={tournamentCopy.setup.ok}
+        onCancel={state.clearError}
+        onConfirm={state.clearError}
+      />
       {guard.dialog}
     </SafeAreaView>
   );

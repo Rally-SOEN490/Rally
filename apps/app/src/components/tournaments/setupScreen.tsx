@@ -102,6 +102,11 @@ function DatesAndAbout({ state }: { state: SetupFormState }) {
 function SetupFooter({ state, onNext }: { state: SetupFormState; onNext: () => void }) {
   return (
     <>
+      {!!state.validationError && state.validationError !== copy.nameRequired && (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {state.validationError}
+        </Text>
+      )}
       <View style={styles.footer}>
         <Pressable
           accessibilityRole="button"

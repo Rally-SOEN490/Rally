@@ -83,13 +83,12 @@ it("needs a name before saving a draft", async () => {
 
   await press("Save draft");
 
-  expect(screen.getByTestId("confirm-dialog")).toBeOnTheScreen();
-  expect(screen.getByText("Give the tournament a name.")).toBeOnTheScreen();
+  expect(screen.getByRole("alert")).toHaveTextContent("Give the tournament a name.");
+  expect(screen.queryByTestId("confirm-dialog")).not.toBeOnTheScreen();
   expect(createTournament).not.toHaveBeenCalled();
 
-  await press("OK");
-
-  expect(screen.queryByTestId("confirm-dialog")).not.toBeOnTheScreen();
+  await type("Tournament name", "Cup");
+  expect(screen.queryByText("Give the tournament a name.")).not.toBeOnTheScreen();
 });
 
 it("saves a draft with only a name, then returns to Events", async () => {
@@ -143,6 +142,7 @@ it("asks for both a date and a time", async () => {
   await press("Save draft");
 
   expect(screen.getByText('Pick both a date and a time for "Ends", or neither.')).toBeOnTheScreen();
+  expect(screen.queryByTestId("confirm-dialog")).not.toBeOnTheScreen();
   expect(createTournament).not.toHaveBeenCalled();
 });
 
