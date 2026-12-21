@@ -2,7 +2,8 @@
 // AI contribution: 50% or more AI-generated
 
 // The Schedule tab of Game set up (RALLY-83): what will be scheduled, the
-// options, Generate, and the proposed schedule as a court × time grid per day.
+// options, Generate, the proposed schedule as a court × time grid per day,
+// and editing it (RALLY-216).
 export const scheduleCopy = {
   // A playoff team before the pools end: its rank in its pool, "1st A".
   seed: (rank: number, pool: string) => {
@@ -71,4 +72,45 @@ export const scheduleCopy = {
   cellLabel: (time: string, court: number, match: string, referee: string | null) =>
     `${time}, court ${court}: ${match}${referee ? `, ${referee}` : ""}`,
   legendBracket: "Bracket",
+  // Editing (RALLY-216).
+  tools: { MOVE: "Move" },
+  tapToChange: "Tap a match to change it, or hold and drag it.",
+  editTitle: (match: string) => `Move ${match}`,
+  day: "Day",
+  time: "Time",
+  courtName: (n: number) => `Court ${n}`,
+  courtLabel: "Court",
+  startTime: "Start time",
+  checking: "Checking…",
+  noNewProblems: "No problems with this change.",
+  move: "Move",
+  moveAnyway: "Move anyway",
+  cancel: "Cancel",
+  moved: "Match moved",
+  notScheduled: (count: number) => `NOT SCHEDULED · ${count}`,
+  placeMatch: (match: string) => `Place ${match}`,
+  place: "Place",
+  locked: "Locked",
+  problemsTitle: (count: number) => `${count} ${count === 1 ? "problem" : "problems"}`,
+  errorsBlockPublishing: "Errors block publishing. Warnings only need a check.",
+  error: "Error",
+  warning: "Warning",
+  // A problem in words. `other` is the other match, `court` its court.
+  problemText: {
+    NO_SUCH_COURT: () => "That court doesn't exist.",
+    OUTSIDE_DAYS: () => "It's outside the days' hours.",
+    REFEREES_OWN_MATCH: ({ team }: { team: string }) => `${team} can't referee its own match.`,
+    BEFORE_PREREQUISITE: ({ other }: { other: string }) =>
+      `It starts before ${other} ends, and it waits for that match.`,
+    COURT_DOUBLE_BOOKED: ({ other, court }: { other: string; court: string }) =>
+      `Court ${court} already has ${other} then.`,
+    TEAM_PLAYS_TWICE: ({ team, other, court }: { team: string; other: string; court: string }) =>
+      `${team} already plays then: ${other} on Court ${court}.`,
+    SHORT_REST: ({ team }: { team: string }) => `${team} doesn't rest long enough.`,
+    REFEREES_TWICE: ({ team }: { team: string }) => `${team} referees two matches at once.`,
+    PLAYS_AND_REFEREES: ({ team }: { team: string }) =>
+      `${team} plays and referees at the same time.`,
+    OVER_DAILY_LIMIT: ({ team, max }: { team: string; max: number | null }) =>
+      `${team} plays more than ${max ?? ""} matches that day.`,
+  },
 };

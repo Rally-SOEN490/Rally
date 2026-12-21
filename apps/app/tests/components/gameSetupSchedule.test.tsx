@@ -6,7 +6,13 @@ import type { User } from "firebase/auth";
 import { GameSetupScreen } from "@/components/tournaments/gameSetup/gameSetupScreen";
 import { ApiError } from "@/lib/api";
 import { getGameSetup } from "@/lib/game-setup";
-import { generateSchedule, getSchedule } from "@/lib/schedule";
+import {
+  applyChange,
+  generateSchedule,
+  getSchedule,
+  previewChange,
+  type ScheduleProblem,
+} from "@/lib/schedule";
 import { useSession } from "@/lib/session";
 import { getOrganizerPage } from "@/lib/tournaments";
 import { fakeSession } from "../fake-session";
@@ -37,6 +43,8 @@ jest.mock("@/lib/schedule", () => ({
   ...jest.requireActual("@/lib/schedule"),
   getSchedule: jest.fn(),
   generateSchedule: jest.fn(),
+  previewChange: jest.fn(),
+  applyChange: jest.fn(),
 }));
 
 beforeEach(() => {
@@ -45,6 +53,8 @@ beforeEach(() => {
   jest.mocked(getGameSetup).mockResolvedValue(emptySetup());
   jest.mocked(getSchedule).mockResolvedValue(notGenerated());
   jest.mocked(generateSchedule).mockReset();
+  jest.mocked(previewChange).mockReset();
+  jest.mocked(applyChange).mockReset();
 });
 
 const openSchedule = async () => {
@@ -227,4 +237,151 @@ it("says cross-pool divisions can't be scheduled yet", async () => {
     screen.getByText("Cross-pool matches can't be scheduled yet. Use normal pools for now."),
   ).toBeOnTheScreen();
   expect(screen.getByRole("button", { name: "Generate schedule" })).toBeDisabled();
+});
+
+// ---------- Editing (RALLY-216) ----------
+
+const clash: ScheduleProblem = {
+  severity: "ERROR",
+  code: "TEAM_PLAYS_TWICE",
+  matchKeys: ["pool:team2:team3", "pool:team8:team9"],
+  teamIds: ["team2"],
+  message: "A team plays two matches at once.",
+};
+
+const openProposed = async () => {
+  jest.mocked(getSchedule).mockResolvedValue(generated());
+  await render(<GameSetupScreen id="t1" divisionId="d1" initialTab="schedule" />);
+  await screen.findByText("Proposed schedule · Draft · players can't see it yet");
+};
+
+const tapNetProfits = () =>
+  userEvent.press(
+    screen.getByRole("button", {
+      name: "9:00, court 1: Net Profits vs Block Party, Ref Sunbirds",
+    }),
+  );
+
+it("tapping a match opens the move sheet on its court and time", async () => {
+  await openProposed();
+  await tapNetProfits();
+
+  expect(screen.getByRole("header", { name: "Move Net Profits – Block Party" })).toBeOnTheScreen();
+  expect(screen.getByRole("radio", { name: "Court 1" })).toBeChecked();
+  expect(screen.getByRole("radio", { name: "Day Mon, Nov 15" })).toBeChecked();
+  // Nothing changed yet: nothing to check or move.
+  expect(previewChange).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Move" })).toBeDisabled();
+});
+
+it("shows the problem in words before the move is applied", async () => {
+  jest.mocked(previewChange).mockResolvedValue({ newProblems: [clash] });
+  await openProposed();
+  await tapNetProfits();
+  await userEvent.press(screen.getByRole("radio", { name: "Court 2" }));
+
+  expect(previewChange).toHaveBeenCalledWith({}, "t1", {
+    kind: "MOVE",
+    matchKey: "pool:team2:team3",
+    court: 2,
+    startsAt: "2027-11-15T09:00",
+  });
+  expect(
+    await screen.findByText(
+      "Net Profits already plays then: Set to Kill – Free Ballers on Court 2.",
+    ),
+  ).toBeOnTheScreen();
+  expect(applyChange).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Move anyway" })).toBeEnabled();
+});
+
+it("moves the match and shows the saved schedule", async () => {
+  jest.mocked(previewChange).mockResolvedValue({ newProblems: [] });
+  const moved = generated();
+  moved.schedule!.matches = moved.schedule!.matches.map((m) =>
+    m.key === "pool:team2:team3" ? { ...m, court: 3, startsAt: "2027-11-15T12:20" } : m,
+  );
+  jest.mocked(applyChange).mockResolvedValue({ ...moved, newProblems: [] });
+  await openProposed();
+  await tapNetProfits();
+  await userEvent.press(screen.getByRole("radio", { name: "Court 3" }));
+  expect(await screen.findByText("No problems with this change.")).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole("button", { name: "Move" }));
+
+  expect(applyChange).toHaveBeenCalledWith({}, "t1", {
+    kind: "MOVE",
+    matchKey: "pool:team2:team3",
+    court: 3,
+    startsAt: "2027-11-15T09:00",
+  });
+  expect(await screen.findByText("Match moved")).toBeOnTheScreen();
+  expect(screen.queryByTestId("schedule-edit-sheet")).not.toBeOnTheScreen();
+  expect(
+    screen.getByRole("button", {
+      name: "12:20, court 3: Net Profits vs Block Party, Ref Sunbirds",
+    }),
+  ).toBeOnTheScreen();
+});
+
+it("keeps the sheet open when the move fails", async () => {
+  jest.mocked(previewChange).mockResolvedValue({ newProblems: [] });
+  jest
+    .mocked(applyChange)
+    .mockRejectedValue(new ApiError(409, "This match is locked. Unlock it to change it."));
+  await openProposed();
+  await tapNetProfits();
+  await userEvent.press(screen.getByRole("radio", { name: "Court 3" }));
+  await screen.findByText("No problems with this change.");
+  await userEvent.press(screen.getByRole("button", { name: "Move" }));
+
+  expect(
+    await screen.findByText("This match is locked. Unlock it to change it."),
+  ).toBeOnTheScreen();
+  expect(screen.getByTestId("schedule-edit-sheet")).toBeOnTheScreen();
+});
+
+it("cancel closes the sheet without saving", async () => {
+  await openProposed();
+  await tapNetProfits();
+  await userEvent.press(screen.getByRole("button", { name: "Cancel" }));
+
+  expect(screen.queryByTestId("schedule-edit-sheet")).not.toBeOnTheScreen();
+  expect(applyChange).not.toHaveBeenCalled();
+});
+
+it("lists the draft's problems in words", async () => {
+  jest.mocked(getSchedule).mockResolvedValue(generated({ problems: [clash] }));
+  await render(<GameSetupScreen id="t1" divisionId="d1" initialTab="schedule" />);
+  await userEvent.press(await screen.findByRole("button", { name: "1 problem" }));
+
+  expect(
+    screen.getByText("Net Profits already plays then: Set to Kill – Free Ballers on Court 2."),
+  ).toBeOnTheScreen();
+  expect(
+    screen.getByText("Errors block publishing. Warnings only need a check."),
+  ).toBeOnTheScreen();
+});
+
+it("places a match that didn't fit", async () => {
+  const schedule = generated();
+  schedule.schedule!.matches = schedule.schedule!.matches.map((m) =>
+    m.code === "F"
+      ? { ...m, court: null, startsAt: null, endsAt: null, unscheduledReason: "It doesn't fit." }
+      : m,
+  );
+  jest.mocked(getSchedule).mockResolvedValue(schedule);
+  jest.mocked(previewChange).mockResolvedValue({ newProblems: [] });
+  await render(<GameSetupScreen id="t1" divisionId="d1" initialTab="schedule" />);
+  await userEvent.press(await screen.findByRole("button", { name: "Place F" }));
+
+  expect(screen.getByRole("header", { name: "Move F" })).toBeOnTheScreen();
+  expect(screen.getByText("NOT SCHEDULED · 1")).toBeOnTheScreen();
+  // It goes to the first day's start on court 1 unless the organizer picks.
+  expect(previewChange).toHaveBeenCalledWith({}, "t1", {
+    kind: "MOVE",
+    matchKey: "d1:F",
+    court: 1,
+    startsAt: "2027-11-15T09:00",
+  });
+  expect(await screen.findByText("No problems with this change.")).toBeOnTheScreen();
 });

@@ -10,20 +10,16 @@ import {
   MAX_DAYS,
   MAX_MATCHES_PER_DAY,
   addDay,
-  clock,
   dateOf,
   daysProblem,
   generateSchedule,
   getSchedule,
-  mostMatchesInADay,
   removeDay,
   setDayTime,
-  span,
   type DivisionSummary,
   type Schedule,
   type ScheduleDay,
   type ScheduleOptions,
-  type ScheduledMatch,
 } from "@/lib/schedule";
 import { useSession } from "@/lib/session";
 import { scheduleCopy } from "@/translations/schedule.en";
@@ -35,7 +31,8 @@ import { GREEN } from "../styles";
 import { Stepper } from "../setupFields";
 import { formStyles } from "./formStyles";
 import { BarButton, ErrorLine, type SavedNotice } from "./parts";
-import { DayPicker, Legend, ScheduleGrid, dayTitle } from "./scheduleGrid";
+import { dayLabel } from "./scheduleGrid";
+import { Proposed } from "./scheduleProposed";
 import { scheduleStyles as styles } from "./scheduleStyles";
 
 const copy = scheduleCopy;
@@ -48,9 +45,6 @@ function Row({ label, value, first }: { label: string; value: string; first?: bo
     </View>
   );
 }
-
-// "Sat Nov 15" from a day's start.
-const dayLabel = (time: string) => dayTitle(dateOf(time)).replace(",", "");
 
 // One day: its date, start and end times, and remove (when there are others).
 function DayRow({
@@ -208,88 +202,6 @@ function OptionsCard({
   );
 }
 
-// "Pools Sat 9:00 – 12:20. Playoffs Sun 9:00 – 11:20."
-const spanLine = (phase: string, matches: ScheduledMatch[]) => {
-  const range = span(matches);
-  if (!range) return null;
-  const day = dayLabel(range.startsAt).split(" ")[0];
-  const end =
-    dateOf(range.endsAt) === dateOf(range.startsAt)
-      ? clock(range.endsAt)
-      : `${dayLabel(range.endsAt).split(" ")[0]} ${clock(range.endsAt)}`;
-  return copy.phaseSpan(phase, day, clock(range.startsAt), end);
-};
-
-// After Generate: whether every match of this division fits, and when it plays.
-function FitCard({ matches }: { matches: ScheduledMatch[] }) {
-  const missing = matches.filter((match) => match.unscheduledReason !== null);
-  const lines = [
-    spanLine(
-      copy.pools,
-      matches.filter((match) => match.phase === "POOL"),
-    ),
-    spanLine(
-      copy.playoffs,
-      matches.filter((match) => match.phase === "PLAYOFF"),
-    ),
-  ].filter(Boolean);
-  const fits = missing.length === 0;
-  return (
-    <View style={[styles.fitCard, !fits && styles.fitCardWarn]} accessibilityLiveRegion="polite">
-      <Text style={styles.fitTitle}>
-        {fits ? copy.allFit(matches.length) : copy.someDontFit(missing.length)}
-      </Text>
-      <Text style={[styles.fitDetail, !fits && styles.fitDetailWarn]}>
-        {fits ? lines.join(". ") : copy.dontFitHint}
-      </Text>
-    </View>
-  );
-}
-
-// "No problems · Max 3 matches a day ✓", or the first problem.
-function ProblemsLine({ schedule, mine }: { schedule: Schedule; mine: ScheduledMatch[] }) {
-  const draft = schedule.schedule!;
-  const keys = new Set(mine.map((match) => match.key));
-  const problems = draft.problems.filter((problem) => problem.matchKeys.some((k) => keys.has(k)));
-  const max = schedule.options.maxMatchesPerDay;
-  const warn = draft.outOfDate || problems.length > 0;
-  const text = draft.outOfDate
-    ? copy.outOfDate
-    : problems.length > 0
-      ? `${copy.problems(problems.length)} · ${problems[0].message}`
-      : [copy.noProblems, max !== null && mostMatchesInADay(mine) <= max && copy.maxPerDayOk(max)]
-          .filter(Boolean)
-          .join(" · ");
-  return (
-    <View style={[styles.problems, warn && styles.problemsWarn]} accessibilityLiveRegion="polite">
-      <Text style={[styles.problemsText, warn && styles.problemsTextWarn]}>{text}</Text>
-    </View>
-  );
-}
-
-// The grid of the day picked, with its day chips and legend.
-function Proposed({ schedule, division }: { schedule: Schedule; division: DivisionSummary }) {
-  const mine = schedule.schedule!.matches.filter((match) => match.divisionId === division.id);
-  const dates = [
-    ...new Set(mine.flatMap((match) => (match.startsAt ? [dateOf(match.startsAt)] : []))),
-  ].sort((a, b) => a.localeCompare(b));
-  const [date, setDate] = useState(dates[0] ?? "");
-  const shown = dates.includes(date) ? date : (dates[0] ?? "");
-  return (
-    <>
-      {shown !== "" && (
-        <>
-          <DayPicker dates={dates} selected={shown} onSelect={setDate} />
-          <ScheduleGrid schedule={schedule} division={division} date={shown} />
-          <Legend division={division} />
-        </>
-      )}
-      <ProblemsLine schedule={schedule} mine={mine} />
-      <FitCard matches={mine} />
-    </>
-  );
-}
-
 // The tournament's schedule, and Generate. Options start from the saved ones.
 function useSchedule(id: string, saved: SavedNotice, onGenerated: () => void) {
   const { user } = useSession();
@@ -316,7 +228,12 @@ function useSchedule(id: string, saved: SavedNotice, onGenerated: () => void) {
       setGenerating(false);
     }
   };
-  return { loaded, retry, options, setOptions, generate, generating, error };
+  // A change saved by the edit sheet: the server's new schedule.
+  const replace = (schedule: Schedule) => {
+    setLoaded({ kind: "ready", page: schedule });
+    saved.show(copy.moved);
+  };
+  return { loaded, retry, options, setOptions, generate, generating, error, replace };
 }
 
 // Under the tabs, so the organizer can still switch tab while it loads.
@@ -351,6 +268,15 @@ function Loading({
   );
 }
 
+// Generate sits at the bottom: after it, scroll up to the new grid, once it's
+// drawn (or iOS keeps the old position).
+function useScrollToTop() {
+  const scroll = useRef<ScrollView>(null);
+  const toTop = () =>
+    requestAnimationFrame(() => scroll.current?.scrollTo({ y: 0, animated: true }));
+  return { scroll, toTop };
+}
+
 // Why Generate is off, if it is.
 const blockerOf = (division: DivisionSummary, options: ScheduleOptions) => {
   if (!division.ready)
@@ -358,6 +284,30 @@ const blockerOf = (division: DivisionSummary, options: ScheduleOptions) => {
   const dayProblem = daysProblem(options.days);
   return dayProblem ? copy[dayProblem] : null;
 };
+
+function GenerateBar({
+  proposed,
+  generate,
+  generating,
+  blocker,
+}: {
+  proposed: boolean;
+  generate: () => Promise<void>;
+  generating: boolean;
+  blocker: string | null;
+}) {
+  return (
+    <SafeAreaView edges={["bottom"]} style={formStyles.bar}>
+      <BarButton
+        label={proposed ? copy.generateAgain : copy.generate}
+        icon="sparkles"
+        onPress={() => void generate()}
+        busy={generating}
+        disabled={!!blocker}
+      />
+    </SafeAreaView>
+  );
+}
 
 type Props = {
   id: string;
@@ -371,12 +321,11 @@ type Props = {
 // Generate; then the proposed schedule, one day at a time. Players can't see
 // it: editing (RALLY-216) and publishing (RALLY-217) come next.
 export function ScheduleTab({ id, divisionId, header, saved }: Props) {
-  const scroll = useRef<ScrollView>(null);
-  const { loaded, retry, options, setOptions, generate, generating, error } = useSchedule(
+  const { scroll, toTop } = useScrollToTop();
+  const { loaded, retry, options, setOptions, generate, generating, error, replace } = useSchedule(
     id,
     saved,
-    // After the grid is drawn, or iOS keeps the old position.
-    () => requestAnimationFrame(() => scroll.current?.scrollTo({ y: 0, animated: true })),
+    toTop,
   );
   if (loaded.kind !== "ready" || !options)
     return (
@@ -394,7 +343,9 @@ export function ScheduleTab({ id, divisionId, header, saved }: Props) {
     <SafeAreaView edges={["top"]} style={pageStyles.screen}>
       <ScrollView ref={scroll} contentContainerStyle={pageStyles.content}>
         {header(proposed ? copy.draft : copy.nothingYet)}
-        {proposed && <Proposed schedule={schedule} division={division} />}
+        {proposed && (
+          <Proposed id={id} schedule={schedule} division={division} onChanged={replace} />
+        )}
         <ScopeCard
           schedule={{ ...schedule, options }}
           division={division}
@@ -404,15 +355,12 @@ export function ScheduleTab({ id, divisionId, header, saved }: Props) {
         {blocker && <Text style={formStyles.note}>{blocker}</Text>}
       </ScrollView>
       <ErrorLine error={error} />
-      <SafeAreaView edges={["bottom"]} style={formStyles.bar}>
-        <BarButton
-          label={proposed ? copy.generateAgain : copy.generate}
-          icon="sparkles"
-          onPress={() => void generate()}
-          busy={generating}
-          disabled={!!blocker}
-        />
-      </SafeAreaView>
+      <GenerateBar
+        proposed={proposed}
+        generate={generate}
+        generating={generating}
+        blocker={blocker}
+      />
       {saved.notice}
     </SafeAreaView>
   );

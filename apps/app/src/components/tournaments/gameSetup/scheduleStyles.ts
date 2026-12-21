@@ -94,5 +94,16 @@ export const scheduleStyles = StyleSheet.create({
   problems: { borderRadius: 16, padding: 14, backgroundColor: SOFT_GREEN },
   problemsWarn: { backgroundColor: "#fbf0d9" },
   problemsText: { fontSize: 15, lineHeight: 21, color: SOFT_GREEN_TEXT },
+  problemsHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  problemList: { gap: 8, marginTop: 10 },
+  problemRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  problemText: { flex: 1, fontSize: 14, lineHeight: 20 },
+  problemHint: { fontSize: 13, color: MUTED, marginTop: 6 },
+  okText: { fontSize: 14, color: SOFT_GREEN_TEXT },
+  // ---------- Editing ----------
+  toolHint: { fontSize: 13, color: MUTED },
+  cellDragging: { opacity: 0.4 },
+  cellOver: { borderWidth: 2, borderColor: GREEN, borderStyle: "solid" },
+  cellLocked: { borderWidth: 1.5, borderColor: GREEN },
   problemsTextWarn: { color: WARN },
 });
