@@ -60,6 +60,7 @@ List every substantive feature, as defined in [rubric §1](docs/course/soen-490/
 | Schedule generation             | RALLY-83 (#105), RALLY-301 (#458), PR [#462](https://github.com/Rally-SOEN490/Rally/pull/462)                              | 50% or more AI-generated |
 | Schedule editing                | RALLY-216 (#292), PR [#475](https://github.com/Rally-SOEN490/Rally/pull/475)                               | 50% or more AI-generated |
 | Schedule tools: swap, lock, remove | RALLY-306 (#459), PR [#476](https://github.com/Rally-SOEN490/Rally/pull/476)                            | 50% or more AI-generated |
+| Schedule publishing             | RALLY-217 (#293), pull request not opened yet                                                                              | 50% or more AI-generated |
 
 ## Feature descriptions
 
@@ -213,6 +214,16 @@ Claude Code (Claude Opus 5.5) was used to help. From Vincent's Figma mockups, it
 Verification: the [tool tests](apps/api/test/schedule-tools.test.ts) cover swapping the final and the 3rd place game, each match keeping its length, a swap that breaks the playoff order, removing a match and placing it again, and locks: a locked match can't be moved, swapped or removed, and Generate keeps it while moving unlocked ones back. The [generator matrix tests](apps/api/test/schedule-matrix.test.ts) check that other matches keep clear of a locked match's court and teams, a locked final still comes after the semifinals, locking every match gives the same schedule back, and dedicated referees. The [Schedule tab tests](apps/app/tests/components/gameSetupSchedule.test.tsx) cover each tool with Undo, the question before a swap that breaks a rule, and a failed change.
 
 Problems and corrections: main's end-of-day fix from #462's review and the locked-match logic both changed the scheduler's main step, so they were merged by hand; choosing the next match moved into its own function to stay under the complexity limit. The branch and its comments first used the wrong key (RALLY-302); they now use RALLY-306.
+
+### RALLY-217: Publish the schedule
+
+Issue: [#293](https://github.com/Rally-SOEN490/Rally/issues/293). Pull request not opened yet.
+
+Claude Code (Claude Opus 5.5) was used to help. It wrote the publish endpoint (`POST /tournaments/:id/schedule/publish`, which copies the draft into the published schedule in one transaction, one version up), the published schedule for players (`GET /tournaments/:id/schedule/published`), the migration, the publish summary from Vincent's Figma mockups, and the tests. Vincent chose what blocks publishing from his spike (#362): errors, matches off the grid and pools changed since Generate block it, and warnings need the organizer's acknowledgement.
+
+Verification: the [publish tests](apps/api/test/schedule-publish.test.ts) cover the first version, publishing again, that players never see the draft or a newer Generate until it is published, each thing that blocks publishing, acknowledging warnings, that only the organizer publishes, who can see the published schedule, and a large single pool. The [Schedule tab tests](apps/app/tests/components/gameSetupSchedule.test.tsx) cover publishing from the summary, warnings, the reasons Publish is off, unpublished changes and a refusal from the server.
+
+Problems and corrections: None found. The schedule notification (#297) and the player screens (RALLY-90) are not part of this work, so #293 stays open.
 
 ## Additional assisted work
 
