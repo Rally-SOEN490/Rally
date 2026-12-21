@@ -39,9 +39,25 @@ export type ScheduledMatch = {
   unscheduledReason: string | null;
 };
 
+export type ProblemCode =
+  | "NO_SUCH_COURT"
+  | "OUTSIDE_DAYS"
+  | "REFEREES_OWN_MATCH"
+  | "BEFORE_PREREQUISITE"
+  | "COURT_DOUBLE_BOOKED"
+  | "TEAM_PLAYS_TWICE"
+  | "SHORT_REST"
+  | "REFEREES_TWICE"
+  | "PLAYS_AND_REFEREES"
+  | "OVER_DAILY_LIMIT";
+
+// An ERROR blocks publishing (RALLY-217); a WARNING asks the organizer to
+// confirm. `teamIds` are the teams it's about.
 export type ScheduleProblem = {
   severity: "ERROR" | "WARNING";
+  code: ProblemCode;
   matchKeys: string[];
+  teamIds: string[];
   message: string;
 };
 
@@ -89,6 +105,24 @@ export const generateSchedule = (
   id: string,
   options: ScheduleOptions,
 ): Promise<Schedule> => request(user, "POST", `${schedulePath(id)}/generate`, options);
+
+// One change to the draft (RALLY-216). MOVE also places a match that didn't fit.
+export type ScheduleChange = { kind: "MOVE"; matchKey: string; court: number; startsAt: string };
+
+// With preview, nothing is saved: the answer only lists the new problems.
+export const previewChange = (
+  user: User,
+  id: string,
+  change: ScheduleChange,
+): Promise<{ newProblems: ScheduleProblem[] }> =>
+  request(user, "POST", `${schedulePath(id)}/changes`, { preview: true, change });
+
+export const applyChange = (
+  user: User,
+  id: string,
+  change: ScheduleChange,
+): Promise<Schedule & { newProblems: ScheduleProblem[] }> =>
+  request(user, "POST", `${schedulePath(id)}/changes`, { preview: false, change });
 
 // ---------- What the tab shows ----------
 
@@ -201,3 +235,51 @@ export const daysProblem = (days: ScheduleDay[]): DaysProblem | null => {
   if (days.some((day) => day.endsAt <= day.startsAt)) return "endBeforeStart";
   return null;
 };
+
+// ---------- Problems in words ----------
+
+type Names = Map<string, string>;
+
+// Playoff matches whose teams aren't known yet, in words.
+const PLAYOFF_NAMES: Record<string, string> = { F: "the final", "3RD": "the 3rd place game" };
+
+// "Net Profits – Block Party", or "QF1" and "the final" before the playoff
+// teams are known.
+export const matchLabel = (match: ScheduledMatch, names: Names) =>
+  match.teamIds.length === 2
+    ? `${names.get(match.teamIds[0]) ?? "?"} – ${names.get(match.teamIds[1]) ?? "?"}`
+    : (PLAYOFF_NAMES[match.code ?? ""] ?? match.code ?? "");
+
+export type ProblemWords = {
+  team: string;
+  // The other match the problem is with, and where it is.
+  other: string;
+  court: string;
+  max: number | null;
+};
+
+// What a problem's message needs: the team's name and the other match.
+export const problemWords = (
+  problem: ScheduleProblem,
+  matches: ScheduledMatch[],
+  names: Names,
+  maxPerDay: number | null,
+  // The match being looked at, when there is one.
+  focus?: string,
+): ProblemWords => {
+  // The match it's with: not the one being looked at, or else the second one.
+  const otherKey = focus
+    ? (problem.matchKeys.find((key) => key !== focus) ?? problem.matchKeys[0])
+    : problem.matchKeys[problem.matchKeys.length - 1];
+  const other = matches.find((match) => match.key === otherKey);
+  return {
+    team: names.get(problem.teamIds[0] ?? "") ?? "",
+    other: other ? matchLabel(other, names) : "",
+    court: other?.court ? String(other.court) : "",
+    max: maxPerDay,
+  };
+};
+
+// Errors first, then warnings.
+export const sortProblems = (problems: ScheduleProblem[]) =>
+  [...problems].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "ERROR" ? -1 : 1));
