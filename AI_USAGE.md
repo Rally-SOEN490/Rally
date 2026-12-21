@@ -58,7 +58,7 @@ List every substantive feature, as defined in [rubric §1](docs/course/soen-490/
 | Game set up: pools and playoffs  | RALLY-79 (#101), RALLY-81 (#103), pull request not opened yet                                                              | 50% or more AI-generated |
 | Opt-in email printing            | RALLY-228 (#314), RALLY-309 (#463), PR [#465](https://github.com/Rally-SOEN490/Rally/pull/465)                             | 50% or more AI-generated |
 | Schedule generation             | RALLY-83 (#105), RALLY-301 (#458), PR [#462](https://github.com/Rally-SOEN490/Rally/pull/462)                              | 50% or more AI-generated |
-| Schedule editing                | RALLY-216 (#292), pull request not opened yet                                                                              | 50% or more AI-generated |
+| Schedule editing                | RALLY-216 (#292), PR [#475](https://github.com/Rally-SOEN490/Rally/pull/475)                               | 50% or more AI-generated |
 
 ## Feature descriptions
 
@@ -195,7 +195,7 @@ Problems and corrections: the matrix tests showed that cross-pool divisions were
 
 ### RALLY-216: Edit the schedule
 
-Issue: [#292](https://github.com/Rally-SOEN490/Rally/issues/292). Pull request not opened yet.
+Issue: [#292](https://github.com/Rally-SOEN490/Rally/issues/292). Pull request: [#475](https://github.com/Rally-SOEN490/Rally/pull/475).
 
 Claude Code (Claude Opus 5.5) was used to help. From Vincent's Figma mockups (section 3, "Change a match"), it wrote the changes endpoint (`POST /tournaments/:id/schedule/changes`, with a preview that saves nothing), the problem codes that name the teams involved, the move sheet, dragging a match onto another cell, the problems list, placing matches that didn't fit, and the tests. Vincent chose to build editing in this iteration and how a move behaves: a move that breaks a rule is still saved, and its errors block publishing (RALLY-217).
 
