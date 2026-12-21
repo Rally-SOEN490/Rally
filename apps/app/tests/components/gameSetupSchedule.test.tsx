@@ -314,7 +314,7 @@ it("moves the match and shows the saved schedule", async () => {
     court: 3,
     startsAt: "2027-11-15T09:00",
   });
-  expect(await screen.findByText("Match moved")).toBeOnTheScreen();
+  expect(await screen.findByText("Moved Net Profits – Block Party.")).toBeOnTheScreen();
   expect(screen.queryByTestId("schedule-edit-sheet")).not.toBeOnTheScreen();
   expect(
     screen.getByRole("button", {
@@ -384,4 +384,116 @@ it("places a match that didn't fit", async () => {
     startsAt: "2027-11-15T09:00",
   });
   expect(await screen.findByText("No problems with this change.")).toBeOnTheScreen();
+});
+
+// ---------- Tools and Undo (RALLY-306) ----------
+
+const pickTool = (name: string) => userEvent.press(screen.getByRole("radio", { name }));
+const cell = (name: string) => screen.getByRole("button", { name });
+const NET_PROFITS = "9:00, court 1: Net Profits vs Block Party, Ref Sunbirds";
+const SET_TO_KILL = "9:00, court 2: Set to Kill vs Free Ballers, Ref Spike Lee";
+
+it("swaps two matches when nothing breaks, then undoes it", async () => {
+  jest.mocked(previewChange).mockResolvedValue({ newProblems: [] });
+  jest.mocked(applyChange).mockResolvedValue({ ...generated(), newProblems: [] });
+  await openProposed();
+  await pickTool("Swap");
+  expect(screen.getByText("Tap two matches to swap them.")).toBeOnTheScreen();
+  await userEvent.press(cell(NET_PROFITS));
+  expect(
+    screen.getByText("Swap Net Profits – Block Party with… tap another match."),
+  ).toBeOnTheScreen();
+  await userEvent.press(cell(SET_TO_KILL));
+
+  const swap = { kind: "SWAP", matchKey: "pool:team2:team3", otherKey: "pool:team8:team9" };
+  expect(previewChange).toHaveBeenCalledWith({}, "t1", swap);
+  expect(applyChange).toHaveBeenCalledWith({}, "t1", swap);
+  expect(
+    await screen.findByText("Swapped Net Profits – Block Party and Set to Kill – Free Ballers."),
+  ).toBeOnTheScreen();
+
+  await userEvent.press(screen.getByRole("button", { name: "Undo" }));
+  expect(applyChange).toHaveBeenLastCalledWith({}, "t1", swap);
+});
+
+it("asks before a swap that breaks a rule", async () => {
+  jest.mocked(previewChange).mockResolvedValue({ newProblems: [clash] });
+  await openProposed();
+  await pickTool("Swap");
+  await userEvent.press(cell(NET_PROFITS));
+  await userEvent.press(cell(SET_TO_KILL));
+
+  expect(
+    await screen.findByRole("header", {
+      name: "Swap Net Profits – Block Party and Set to Kill – Free Ballers?",
+    }),
+  ).toBeOnTheScreen();
+  expect(applyChange).not.toHaveBeenCalled();
+  jest.mocked(applyChange).mockResolvedValue({ ...generated(), newProblems: [clash] });
+  await userEvent.press(screen.getByRole("button", { name: "Swap anyway" }));
+  expect(applyChange).toHaveBeenCalled();
+});
+
+it("locks a match with one tap, and Undo unlocks it", async () => {
+  jest.mocked(applyChange).mockResolvedValue({ ...generated(), newProblems: [] });
+  await openProposed();
+  await pickTool("🔒 Lock");
+  await userEvent.press(cell(NET_PROFITS));
+
+  const lock = { kind: "LOCK", matchKey: "pool:team2:team3", locked: true };
+  expect(applyChange).toHaveBeenCalledWith({}, "t1", lock);
+  expect(await screen.findByText("Locked Net Profits – Block Party.")).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole("button", { name: "Undo" }));
+  expect(applyChange).toHaveBeenLastCalledWith({}, "t1", { ...lock, locked: false });
+});
+
+it("removes a match, and Undo puts it back where it was", async () => {
+  jest.mocked(applyChange).mockResolvedValue({ ...generated(), newProblems: [] });
+  await openProposed();
+  await pickTool("Remove");
+  await userEvent.press(cell(NET_PROFITS));
+
+  expect(applyChange).toHaveBeenCalledWith({}, "t1", {
+    kind: "REMOVE",
+    matchKey: "pool:team2:team3",
+  });
+  expect(await screen.findByText("Net Profits – Block Party is off the grid.")).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole("button", { name: "Undo" }));
+  expect(applyChange).toHaveBeenLastCalledWith({}, "t1", {
+    kind: "MOVE",
+    matchKey: "pool:team2:team3",
+    court: 1,
+    startsAt: "2027-11-15T09:00",
+  });
+});
+
+it("Undo after a move puts the match back", async () => {
+  jest.mocked(previewChange).mockResolvedValue({ newProblems: [] });
+  jest.mocked(applyChange).mockResolvedValue({ ...generated(), newProblems: [] });
+  await openProposed();
+  await tapNetProfits();
+  await userEvent.press(screen.getByRole("radio", { name: "Court 3" }));
+  await screen.findByText("No problems with this change.");
+  await userEvent.press(screen.getByRole("button", { name: "Move" }));
+  await userEvent.press(await screen.findByRole("button", { name: "Undo" }));
+
+  expect(applyChange).toHaveBeenLastCalledWith({}, "t1", {
+    kind: "MOVE",
+    matchKey: "pool:team2:team3",
+    court: 1,
+    startsAt: "2027-11-15T09:00",
+  });
+});
+
+it("shows why a tool's change failed", async () => {
+  jest
+    .mocked(applyChange)
+    .mockRejectedValue(new ApiError(409, "This match is locked. Unlock it to change it."));
+  await openProposed();
+  await pickTool("Remove");
+  await userEvent.press(cell(NET_PROFITS));
+
+  expect(
+    await screen.findByText("This match is locked. Unlock it to change it."),
+  ).toBeOnTheScreen();
 });

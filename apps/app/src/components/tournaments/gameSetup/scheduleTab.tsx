@@ -229,10 +229,7 @@ function useSchedule(id: string, saved: SavedNotice, onGenerated: () => void) {
     }
   };
   // A change saved by the edit sheet: the server's new schedule.
-  const replace = (schedule: Schedule) => {
-    setLoaded({ kind: "ready", page: schedule });
-    saved.show(copy.moved);
-  };
+  const replace = (schedule: Schedule) => setLoaded({ kind: "ready", page: schedule });
   return { loaded, retry, options, setOptions, generate, generating, error, replace };
 }
 

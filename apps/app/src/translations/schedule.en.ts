@@ -73,7 +73,28 @@ export const scheduleCopy = {
     `${time}, court ${court}: ${match}${referee ? `, ${referee}` : ""}`,
   legendBracket: "Bracket",
   // Editing (RALLY-216).
-  tools: { MOVE: "Move" },
+  tools: { MOVE: "Move", SWAP: "Swap", LOCK: "🔒 Lock", REMOVE: "Remove" },
+  toolsLabel: "Editing tool",
+  // What tapping a match does with each tool.
+  toolHints: {
+    MOVE: "Tap a match to move it, or hold and drag it.",
+    SWAP: "Tap two matches to swap them.",
+    LOCK: "Tap a match to lock or unlock it. Generate again keeps locked matches.",
+    REMOVE: "Tap a match to take it off the grid.",
+  },
+  pickSecond: (match: string) => `Swap ${match} with… tap another match.`,
+  // The toast after a change, with Undo (RALLY-306).
+  done: {
+    MOVE: (match: string) => `Moved ${match}.`,
+    SWAP: (match: string, other: string) => `Swapped ${match} and ${other}.`,
+    REMOVE: (match: string) => `${match} is off the grid.`,
+    LOCK: (match: string) => `Locked ${match}.`,
+    UNLOCK: (match: string) => `Unlocked ${match}.`,
+  },
+  undo: "Undo",
+  undone: "Undone",
+  swapAnyway: "Swap anyway",
+  swapTitle: (match: string, other: string) => `Swap ${match} and ${other}?`,
   tapToChange: "Tap a match to change it, or hold and drag it.",
   editTitle: (match: string) => `Move ${match}`,
   day: "Day",

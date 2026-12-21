@@ -106,8 +106,33 @@ export const generateSchedule = (
   options: ScheduleOptions,
 ): Promise<Schedule> => request(user, "POST", `${schedulePath(id)}/generate`, options);
 
-// One change to the draft (RALLY-216). MOVE also places a match that didn't fit.
-export type ScheduleChange = { kind: "MOVE"; matchKey: string; court: number; startsAt: string };
+// One change to the draft. MOVE also places a match that didn't fit
+// (RALLY-216); SWAP, REMOVE and LOCK come with RALLY-306.
+export type ScheduleChange =
+  | { kind: "MOVE"; matchKey: string; court: number; startsAt: string }
+  | { kind: "SWAP"; matchKey: string; otherKey: string }
+  | { kind: "REMOVE"; matchKey: string }
+  | { kind: "LOCK"; matchKey: string; locked: boolean };
+
+// The change that puts things back, for Undo. A removed match goes back to its
+// court and time; one placed from the list goes back to the list.
+export const undoOf = (change: ScheduleChange, before: ScheduledMatch): ScheduleChange => {
+  switch (change.kind) {
+    case "SWAP":
+      return change;
+    case "LOCK":
+      return { ...change, locked: !change.locked };
+    case "MOVE":
+    case "REMOVE":
+      return restoreOf(before);
+  }
+};
+
+// Back to where a match was: its court and time, or the list it came from.
+export const restoreOf = (before: ScheduledMatch): ScheduleChange =>
+  before.court !== null && before.startsAt !== null
+    ? { kind: "MOVE", matchKey: before.key, court: before.court, startsAt: before.startsAt }
+    : { kind: "REMOVE", matchKey: before.key };
 
 // With preview, nothing is saved: the answer only lists the new problems.
 export const previewChange = (

@@ -7,8 +7,10 @@ import {
   clock,
   dateOf,
   matchLabel,
+  restoreOf,
   span,
   type DivisionSummary,
+  type ScheduleChange,
   type Schedule,
   type ScheduledMatch,
 } from "@/lib/schedule";
@@ -18,6 +20,8 @@ import { useScheduleDrag } from "./scheduleDrag";
 import { EditSheet, type Target } from "./scheduleEdit";
 import { DayPicker, Legend, ScheduleGrid, dayLabel } from "./scheduleGrid";
 import { ProblemsPanel } from "./scheduleProblems";
+import { SwapSheet, ToolBar, UndoToast, useTools, type Tools } from "./scheduleTools";
+import { ErrorLine } from "./parts";
 import { scheduleStyles as styles } from "./scheduleStyles";
 
 // The proposed schedule (RALLY-83): a grid per day, its problems, the matches
@@ -96,7 +100,7 @@ function NotScheduled({
 
 type Editing = { match: ScheduledMatch; initial: Target } | null;
 
-// The match being changed and where it would go: from a tap (where it is, or
+// The match being moved and where it would go: from a tap (where it is, or
 // the first day for a match that didn't fit) or a drop.
 function useEditing(schedule: Schedule) {
   const [editing, setEditing] = useState<Editing>(null);
@@ -110,30 +114,128 @@ function useEditing(schedule: Schedule) {
   return { editing, setEditing, drag, select };
 }
 
+const swapTitle = (change: ScheduleChange, schedule: Schedule) => {
+  const label = (key: string) => {
+    const match = schedule.schedule!.matches.find((m) => m.key === key);
+    return match ? matchLabel(match, namesOf(schedule)) : "";
+  };
+  return change.kind === "SWAP"
+    ? copy.swapTitle(label(change.matchKey), label(change.otherKey))
+    : "";
+};
+
+// The line under the day: what tapping a match does now.
+const hintOf = (tools: Tools, schedule: Schedule) => {
+  if (tools.tool === "SWAP" && tools.first)
+    return copy.pickSecond(matchLabel(tools.first, namesOf(schedule)));
+  return copy.toolHints[tools.tool];
+};
+
+const namesOf = (schedule: Schedule) => new Map(schedule.teams.map((team) => [team.id, team.name]));
+
+// Under the legend, like the mockups: the last change with Undo, or why a
+// change failed.
+function ChangeFeedback({ tools }: { tools: Tools }) {
+  if (tools.error) return <ErrorLine error={tools.error} />;
+  if (!tools.done) return null;
+  const { undo } = tools.done;
+  return (
+    <UndoToast
+      done={tools.done}
+      onHide={() => tools.setDone(null)}
+      onUndo={() => void tools.apply(undo, false)}
+    />
+  );
+}
+
+// The move sheet (RALLY-216) and the swap sheet (RALLY-306), when open.
+function Sheets({
+  id,
+  schedule,
+  editing,
+  close,
+  tools,
+  onChanged,
+}: {
+  id: string;
+  schedule: Schedule;
+  editing: Editing;
+  close: () => void;
+  tools: Tools;
+  onChanged: (schedule: Schedule) => void;
+}) {
+  const moved = (next: Schedule, match: ScheduledMatch) => {
+    close();
+    onChanged(next);
+    tools.setDone({
+      message: copy.done.MOVE(matchLabel(match, namesOf(schedule))),
+      undo: restoreOf(match),
+    });
+  };
+  const { pending } = tools;
+  return (
+    <>
+      {editing && (
+        <EditSheet
+          id={id}
+          schedule={schedule}
+          {...editing}
+          onCancel={close}
+          onApplied={(next) => moved(next, editing.match)}
+        />
+      )}
+      {pending && (
+        <SwapSheet
+          title={swapTitle(pending.change, schedule)}
+          problems={pending.problems}
+          schedule={schedule}
+          onCancel={() => tools.setPending(null)}
+          onConfirm={() => {
+            tools.setPending(null);
+            void tools.apply(pending.change);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
 // One day: its chips, the grid and the legend.
 function DayView({
   dates,
   date,
   setDate,
   grid,
+  tools,
 }: {
   dates: string[];
   date: string;
   setDate: (date: string) => void;
   grid: Omit<ComponentProps<typeof ScheduleGrid>, "date">;
+  tools: Tools;
 }) {
   return (
     <>
       <DayPicker dates={dates} selected={date} onSelect={setDate} />
-      <Text style={styles.toolHint}>{copy.tapToChange}</Text>
+      <ToolBar tool={tools.tool} setTool={tools.pick} />
+      <Text style={styles.toolHint} accessibilityLiveRegion="polite">
+        {hintOf(tools, grid.schedule)}
+      </Text>
       <ScheduleGrid {...grid} date={date} />
       <Legend division={grid.division} />
+      <ChangeFeedback tools={tools} />
     </>
   );
 }
 
 // The grid of the day picked, with its day chips and legend. Tap a match or
 // drag it to change it.
+// The dates the division plays, in order.
+const datesOf = (matches: ScheduledMatch[]) =>
+  [...new Set(matches.flatMap((m) => (m.startsAt ? [dateOf(m.startsAt)] : [])))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+
 export function Proposed({
   id,
   schedule,
@@ -146,38 +248,39 @@ export function Proposed({
   onChanged: (schedule: Schedule) => void;
 }) {
   const mine = schedule.schedule!.matches.filter((match) => match.divisionId === division.id);
-  const dates = [
-    ...new Set(mine.flatMap((match) => (match.startsAt ? [dateOf(match.startsAt)] : []))),
-  ].sort((a, b) => a.localeCompare(b));
+  const dates = datesOf(mine);
   const [date, setDate] = useState(dates[0] ?? "");
   const { editing, setEditing, drag, select } = useEditing(schedule);
+  const tools = useTools(id, schedule, onChanged);
+  const moving = tools.tool === "MOVE";
+  const grid = {
+    schedule,
+    division,
+    drag: moving ? drag : undefined,
+    onSelect: moving ? select : tools.tap,
+    selected: tools.first?.key ?? null,
+  };
   const shown = dates.includes(date) ? date : (dates[0] ?? "");
   return (
     <>
       {shown !== "" && (
-        <DayView
-          dates={dates}
-          date={shown}
-          setDate={setDate}
-          grid={{ schedule, division, drag, onSelect: select }}
-        />
+        <DayView dates={dates} date={shown} setDate={setDate} grid={grid} tools={tools} />
       )}
       <ProblemsPanel schedule={schedule} mine={mine} />
       <NotScheduled
         matches={mine.filter((match) => match.startsAt === null)}
-        names={new Map(schedule.teams.map((team) => [team.id, team.name]))}
+        names={namesOf(schedule)}
         onSelect={select}
       />
       <FitCard matches={mine} />
-      {editing && (
-        <EditSheet
-          id={id}
-          schedule={schedule}
-          {...editing}
-          onCancel={() => setEditing(null)}
-          onApplied={(next) => (setEditing(null), onChanged(next))}
-        />
-      )}
+      <Sheets
+        id={id}
+        schedule={schedule}
+        editing={editing}
+        close={() => setEditing(null)}
+        tools={tools}
+        onChanged={onChanged}
+      />
     </>
   );
 }
