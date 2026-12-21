@@ -59,7 +59,7 @@ List every substantive feature, as defined in [rubric §1](docs/course/soen-490/
 | Opt-in email printing            | RALLY-228 (#314), RALLY-309 (#463), PR [#465](https://github.com/Rally-SOEN490/Rally/pull/465)                             | 50% or more AI-generated |
 | Schedule generation             | RALLY-83 (#105), RALLY-301 (#458), PR [#462](https://github.com/Rally-SOEN490/Rally/pull/462)                              | 50% or more AI-generated |
 | Schedule editing                | RALLY-216 (#292), PR [#475](https://github.com/Rally-SOEN490/Rally/pull/475)                               | 50% or more AI-generated |
-| Schedule tools: swap, lock, remove | RALLY-306 (#459), pull request not opened yet                                                                           | 50% or more AI-generated |
+| Schedule tools: swap, lock, remove | RALLY-306 (#459), PR [#476](https://github.com/Rally-SOEN490/Rally/pull/476)                            | 50% or more AI-generated |
 
 ## Feature descriptions
 
@@ -206,7 +206,7 @@ Problems and corrections: on the iOS simulator the sheet's Day, Start time and C
 
 ### RALLY-306: Swap, lock and remove matches
 
-Issue: [#459](https://github.com/Rally-SOEN490/Rally/issues/459). Pull request not opened yet.
+Issue: [#459](https://github.com/Rally-SOEN490/Rally/issues/459). Pull request: [#476](https://github.com/Rally-SOEN490/Rally/pull/476).
 
 Claude Code (Claude Opus 5.5) was used to help. From Vincent's Figma mockups, it wrote the Swap, Remove and Lock changes on the changes endpoint, the scheduler change that keeps locked matches in place when the organizer generates again, the tool bar above the grid, the Undo toast, and the tests. Vincent chose the behaviour from his mockups.
 
