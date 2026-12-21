@@ -5,7 +5,7 @@
 
 import { matchMinutes, playoffRounds } from "../../../../shared/game-setup.ts";
 import { toMontrealTime } from "../tournaments/montreal-time.ts";
-import { scheduleProblems } from "./check.ts";
+import { scheduleProblems, type ScheduleProblem } from "./check.ts";
 import type { LocalDay } from "./days.ts";
 import type { ScheduleInput, ScheduleResult, ScheduleSlot } from "./generate.ts";
 import { notReadyReason, schedulable, type DivisionMatch, type DivisionSetup } from "./matches.ts";
@@ -80,33 +80,46 @@ export const scheduleInput = (
 
 type Slot = Draft["slots"][number];
 
-// The rule checker's problems with the placed matches.
-const problemsOf = (
+export const toProblemResponse = ({
+  severity,
+  code,
+  matchIds,
+  teamIds,
+  message,
+}: ScheduleProblem) => ({
+  severity,
+  code,
+  matchKeys: matchIds,
+  teamIds,
+  message,
+});
+
+// The rule checker's problems with the draft's placed matches.
+export const draftProblems = (
   courts: number | null,
-  draft: Draft,
+  draft: Pick<Draft, "days" | "teamReferees" | "maxMatchesPerDay">,
+  slots: Draft["slots"],
   matches: DivisionMatch[],
-  byKey: Map<string, DivisionMatch>,
-) => {
+): ScheduleProblem[] => {
   if (!courts) return [];
-  const placed: ScheduleSlot[] = draft.slots.flatMap((slot) =>
-    slot.court !== null && slot.startsAt && slot.endsAt && byKey.has(slot.matchKey)
+  const known = new Set(matches.map((match) => match.id));
+  const placed: ScheduleSlot[] = slots.flatMap((slot) =>
+    slot.court !== null && slot.startsAt && slot.endsAt && known.has(slot.matchKey)
       ? [
           {
-            ...slot,
             matchId: slot.matchKey,
             court: slot.court,
             startsAt: slot.startsAt,
             endsAt: slot.endsAt,
+            refereeTeamId: slot.refereeTeamId,
           },
         ]
       : [],
   );
-  return scheduleProblems(scheduleInput(courts, draft.days, draft, matches), placed).map(
-    ({ severity, matchIds, message }) => ({ severity, matchKeys: matchIds, message }),
-  );
+  return scheduleProblems(scheduleInput(courts, draft.days, draft, matches), placed);
 };
 
-const toMatch = (slot: Slot, match: DivisionMatch) => ({
+export const toMatch = (slot: Slot, match: DivisionMatch) => ({
   key: slot.matchKey,
   divisionId: match.divisionId,
   phase: match.phase,
@@ -136,7 +149,7 @@ const toDraftResponse = (courts: number | null, draft: Draft, matches: DivisionM
       const match = byKey.get(slot.matchKey);
       return match ? [toMatch(slot, match)] : [];
     }),
-    problems: problemsOf(courts, draft, matches, byKey),
+    problems: draftProblems(courts, draft, draft.slots, matches).map(toProblemResponse),
   };
 };
 
@@ -165,7 +178,11 @@ export const toScheduleResponse = (
 });
 
 // Generate's result as rows: placed matches, then the ones that didn't fit.
-export const toSlotsToSave = (result: ScheduleResult, matches: DivisionMatch[]): SlotToSave[] => {
+export const toSlotsToSave = (
+  result: ScheduleResult,
+  matches: DivisionMatch[],
+  locked: Set<string> = new Set(),
+): SlotToSave[] => {
   const divisionOf = new Map(matches.map((match) => [match.id, match.divisionId]));
   return [
     ...result.slots.map((slot) => ({
@@ -175,6 +192,7 @@ export const toSlotsToSave = (result: ScheduleResult, matches: DivisionMatch[]):
       startsAt: slot.startsAt,
       endsAt: slot.endsAt,
       refereeTeamId: slot.refereeTeamId,
+      locked: locked.has(slot.matchId),
       unscheduledReason: null,
     })),
     ...result.unscheduled.map(({ matchId, reason }) => ({
@@ -184,6 +202,7 @@ export const toSlotsToSave = (result: ScheduleResult, matches: DivisionMatch[]):
       startsAt: null,
       endsAt: null,
       refereeTeamId: null,
+      locked: false,
       unscheduledReason: reason,
     })),
   ];

@@ -18,7 +18,7 @@ import { syncBadgeCatalog } from "./modules/badges/repository.ts";
 import { createGameSetupProgress, createScheduleSetupLookup } from "./modules/game-setup/lookup.ts";
 import { gameSetupRoutes } from "./modules/game-setup/routes.ts";
 import { organizerApplicationRoutes } from "./modules/organizer-applications/routes.ts";
-import { scheduleRoutes } from "./modules/scheduling/routes.ts";
+import { publishedScheduleRoutes, scheduleRoutes } from "./modules/scheduling/routes.ts";
 import {
   createDivisionTeamLookup,
   createTeamLeaver,
@@ -74,6 +74,42 @@ const sendError = (
   return reply.code(500).send({ message: "Something went wrong on our side. Please try again." });
 };
 
+// A tournament's schedule (RALLY-83), built from its divisions' Game set up,
+// and what players see once it's published (RALLY-217).
+const registerScheduleModules = async (
+  app: FastifyInstance,
+  {
+    db,
+    verifyIdToken,
+    users,
+    divisionTeams,
+  }: {
+    db: Database;
+    verifyIdToken: VerifyIdToken;
+    users: ReturnType<typeof createUserRepository>;
+    divisionTeams: ReturnType<typeof createDivisionTeamLookup>;
+  },
+) => {
+  const tournaments = createScheduleTournamentLookup(db);
+  const setups = createScheduleSetupLookup(db, divisionTeams);
+  await app.register(scheduleRoutes, {
+    db,
+    verifyIdToken,
+    findRole: users.findRoleByFirebaseUid,
+    accounts: { findAccount: users.findAccount },
+    tournaments,
+    setups,
+    prefix: "/tournaments",
+  });
+  await app.register(publishedScheduleRoutes, {
+    db,
+    verifyIdToken,
+    tournaments,
+    setups,
+    prefix: "/tournaments",
+  });
+};
+
 // Tournaments, their teams, Game set up and schedule, all under /tournaments. The
 // modules talk to each other only through the small interfaces passed in here.
 const registerTournamentModules = async (
@@ -112,16 +148,7 @@ const registerTournamentModules = async (
     teams: divisionTeams,
     prefix: "/tournaments",
   });
-  // A tournament's schedule (RALLY-83), built from its divisions' Game set up.
-  await app.register(scheduleRoutes, {
-    db,
-    verifyIdToken,
-    findRole: users.findRoleByFirebaseUid,
-    accounts: { findAccount: users.findAccount },
-    tournaments: createScheduleTournamentLookup(db),
-    setups: createScheduleSetupLookup(db, divisionTeams),
-    prefix: "/tournaments",
-  });
+  await registerScheduleModules(app, { db, verifyIdToken, users, divisionTeams });
 };
 
 // Builds the API without starting it, so tests can send it requests with app.inject().

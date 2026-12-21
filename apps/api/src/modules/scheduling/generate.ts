@@ -39,6 +39,9 @@ export type ScheduleInput = {
   maxMatchesPerDay?: number;
   referees: RefereeMode;
   matches: ScheduleMatch[];
+  // Locked matches (RALLY-306): they keep their court, time and referee, and
+  // the others are placed around them.
+  fixed?: ScheduleSlot[];
 };
 
 export type ScheduleSlot = {
@@ -105,9 +108,38 @@ type State = {
   poolPeak: Map<string, number>;
   playoffRounds: Map<string, Set<number>>;
   ended: Map<string, number>;
+  // When locked matches hold each court and each team, as [start, end).
+  courtBlocks: Array<Array<[number, number]>>;
+  teamBlocks: Map<string, Array<[number, number]>>;
   remaining: ScheduleMatch[];
   result: ScheduleResult;
 };
+
+// The first start at or after `start` that keeps clear of every block, with
+// `gap` minutes on each side (a team's rest).
+function clearOf(blocks: Array<[number, number]>, start: number, minutes: number, gap: number) {
+  let at = start;
+  for (let moved = true; moved;) {
+    moved = false;
+    for (const [from, to] of blocks)
+      if (at < to + gap && from - gap < at + minutes) {
+        at = to + gap;
+        moved = true;
+      }
+  }
+  return at;
+}
+
+// When a match can start, at `now` or later, without meeting a locked match
+// of one of its teams.
+const clearOfLocked = (state: State, match: ScheduleMatch, start: number) =>
+  start === Infinity
+    ? start
+    : match.teamIds.reduce(
+        (at, team) =>
+          clearOf(state.teamBlocks.get(team) ?? [], at, match.minutes, state.input.minRestMinutes),
+        start,
+      );
 
 // Whether a match would make a team play more than the daily limit on day `day`.
 // Playoff teams aren't known yet, so a playoff match assumes the worst: a team that
@@ -169,20 +201,40 @@ function moreUrgent(state: State, a: ScheduleMatch, b: ScheduleMatch): boolean {
 // Referees are picked after every match is placed, so refereeing never delays a
 // match: for each match in time order, a team of the same division that isn't
 // playing or refereeing then, with the fewest duties so far.
+// The teams playing or refereeing while `slot` is played.
+function busyDuring(
+  slot: ScheduleSlot,
+  slots: ScheduleSlot[],
+  matches: Map<string, ScheduleMatch>,
+) {
+  const busy = new Set<string>();
+  for (const other of slots)
+    if (other.startsAt < slot.endsAt && slot.startsAt < other.endsAt) {
+      for (const team of matches.get(other.matchId)?.teamIds ?? []) busy.add(team);
+      if (other.refereeTeamId !== null) busy.add(other.refereeTeamId);
+    }
+  return busy;
+}
+
 function assignReferees(input: ScheduleInput, slots: ScheduleSlot[]) {
-  if (input.referees === "DEDICATED") return;
+  if (input.referees === "DEDICATED") {
+    for (const slot of slots) slot.refereeTeamId = null;
+    return;
+  }
   const matches = new Map(input.matches.map((match) => [match.id, match]));
   const divisionTeams = teamsByDivision(input);
   const duties = new Map<string, number>();
+  const fixed = new Set((input.fixed ?? []).map((slot) => slot.matchId));
   for (const slot of slots) {
     const match = matches.get(slot.matchId);
+    // A locked match keeps its referee, who still counts as busy.
+    if (fixed.has(slot.matchId)) {
+      if (slot.refereeTeamId !== null)
+        duties.set(slot.refereeTeamId, (duties.get(slot.refereeTeamId) ?? 0) + 1);
+      continue;
+    }
     if (!match || match.teamIds.length === 0) continue;
-    const busy = new Set<string>();
-    for (const other of slots)
-      if (other.startsAt < slot.endsAt && slot.startsAt < other.endsAt) {
-        for (const team of matches.get(other.matchId)?.teamIds ?? []) busy.add(team);
-        if (other.refereeTeamId !== null) busy.add(other.refereeTeamId);
-      }
+    const busy = busyDuring(slot, slots, matches);
     const free = (divisionTeams.get(match.divisionId) ?? []).filter((team) => !busy.has(team));
     const count = (team: string) => duties.get(team) ?? 0;
     const referee = free.reduce<string | null>(
@@ -216,6 +268,32 @@ function dropAll(state: State, reason: string) {
   state.remaining = [];
 }
 
+// The most urgent match that can start `now` and still end before the day
+// does. A longer, more urgent match that doesn't fit leaves room for it.
+function pick(state: State, now: number, dayIndex: number) {
+  const day = state.days[dayIndex];
+  let next: ScheduleMatch | null = null;
+  let soonest = Infinity;
+  // The first time a match that isn't ready yet could start and still fit today.
+  let soonestFitting = Infinity;
+  let waiting = false;
+  let limited = false;
+  for (const match of state.remaining) {
+    const ready = readyAt(state, match, dayIndex);
+    if (ready === null) continue;
+    if (ready === Infinity) limited = true;
+    // A locked match holds its teams: start after it, with their rest.
+    const start = clearOfLocked(state, match, Math.max(ready, now));
+    const fits = start + match.minutes <= day.end;
+    if (start <= now) {
+      waiting = true;
+      if (fits && (next === null || moreUrgent(state, match, next))) next = match;
+    } else if (fits) soonestFitting = Math.min(soonestFitting, start);
+    soonest = Math.min(soonest, start);
+  }
+  return { next, soonest, soonestFitting, waiting, limited };
+}
+
 // Fills the court that frees up first: places a match, or moves the court's time
 // forward (to the next match that can start, or to the next day). Returns false
 // when nothing more can be done.
@@ -233,28 +311,13 @@ function step(state: State): boolean {
     return true;
   }
 
-  // The most urgent match that can start now and still end before the day
-  // does. A longer, more urgent match that doesn't fit leaves room for it.
-  let next: ScheduleMatch | null = null;
-  let soonest = Infinity;
-  // The first time a match that isn't ready yet could start and still fit today.
-  let soonestFitting = Infinity;
-  let waiting = false;
-  let limited = false;
-  for (const match of state.remaining) {
-    const ready = readyAt(state, match, dayIndex);
-    if (ready === null) continue;
-    if (ready === Infinity) limited = true;
-    const fits = Math.max(ready, now) + match.minutes <= day.end;
-    if (ready <= now) {
-      waiting = true;
-      if (fits && (next === null || moreUrgent(state, match, next))) next = match;
-    } else if (fits) soonestFitting = Math.min(soonestFitting, ready);
-    soonest = Math.min(soonest, ready);
-  }
+  const { next, soonest, soonestFitting, waiting, limited } = pick(state, now, dayIndex);
 
   if (next !== null) {
-    place(state, next, court, now, dayIndex);
+    // A locked match holds the court: wait until it ends.
+    const clear = clearOf(state.courtBlocks[court], now, next.minutes, 0);
+    if (clear > now) state.courtFree[court] = clear;
+    else place(state, next, court, now, dayIndex);
     return true;
   }
   // Matches are ready but none fits before the day ends: wait for one that
@@ -274,6 +337,25 @@ function step(state: State): boolean {
     limited ? "It doesn't fit in the tournament's days." : "Its matches wait for each other.",
   );
   return false;
+}
+
+// Puts the locked matches in first: they hold their court and teams, count for
+// the daily limit, and end before the matches that wait for them.
+function holdLocked(state: State) {
+  const toMinutes = (at: Date) => (at.getTime() - state.origin) / MINUTE;
+  for (const slot of state.input.fixed ?? []) {
+    const match = state.input.matches.find((m) => m.id === slot.matchId);
+    if (!match) continue;
+    const block: [number, number] = [toMinutes(slot.startsAt), toMinutes(slot.endsAt)];
+    state.courtBlocks[slot.court - 1]?.push(block);
+    for (const team of match.teamIds)
+      state.teamBlocks.set(team, [...(state.teamBlocks.get(team) ?? []), block]);
+    state.ended.set(match.id, block[1]);
+    const day = state.days.findIndex((d) => d.start <= block[0] && block[0] < d.end);
+    if (day >= 0) countForDay(state, match, day);
+    state.result.slots.push({ ...slot });
+    state.remaining.splice(state.remaining.indexOf(match), 1);
+  }
 }
 
 // Greedy slotting: take the court that frees up first, and put on it the most
@@ -299,9 +381,12 @@ export function generateSchedule(input: ScheduleInput): ScheduleResult {
     poolPeak: new Map(),
     playoffRounds: new Map(),
     ended: new Map(),
+    courtBlocks: Array.from({ length: input.courts }, () => []),
+    teamBlocks: new Map(),
     remaining: [...input.matches],
     result: { slots: [], unscheduled: [] },
   };
+  holdLocked(state);
   while (state.remaining.length > 0 && step(state));
   state.result.slots.sort(
     (a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.court - b.court,

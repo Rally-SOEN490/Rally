@@ -15,6 +15,8 @@ export const createScheduleTournamentLookup = (db: Database) => {
       return (
         tournament && {
           organizerId: tournament.organizerId,
+          // Players only see a published tournament's schedule (RALLY-217).
+          published: tournament.status === "PUBLISHED",
           courts: tournament.courts,
           startsAt: tournament.startsAt,
           endsAt: tournament.endsAt,

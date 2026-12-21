@@ -471,8 +471,9 @@ enum ScheduleStatus {
   @@map("schedule_status")
 }
 
-// A tournament's schedule and the options it was generated with. One draft per
-// tournament for now; publishing (RALLY-217) adds the published copy.
+// A tournament's schedule and the options it was generated with: the draft
+// the organizer works on, and the copy players see once it's published
+// (RALLY-217). At most one of each per tournament.
 model Schedule {
   id               String         @id @default(uuid()) @db.Uuid
   tournamentId     String         @map("tournament_id") @db.Uuid
@@ -483,6 +484,12 @@ model Schedule {
   // The most matches a team plays in one day (RALLY-301). Null means no limit.
   maxMatchesPerDay Int?           @map("max_matches_per_day")
   generatedAt      DateTime       @map("generated_at") @db.Timestamptz
+  // The draft's last change, to tell whether it differs from what's published.
+  editedAt         DateTime       @default(now()) @map("edited_at") @db.Timestamptz
+  // Published only (RALLY-217): goes up by one each time the organizer
+  // publishes, and when.
+  version          Int            @default(0)
+  publishedAt      DateTime?      @map("published_at") @db.Timestamptz
   createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz
   tournament       Tournament     @relation(fields: [tournamentId], references: [id], onDelete: Cascade)

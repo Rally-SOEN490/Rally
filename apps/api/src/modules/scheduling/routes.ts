@@ -6,11 +6,14 @@ import { requireUser, type VerifyIdToken } from "../../auth.ts";
 import { requirePermission, type FindAccountRole } from "../../authorization.ts";
 import type { Database } from "../../db.ts";
 import { createScheduleRepository } from "./repository.ts";
-import { generateBody, scheduleParams } from "./schemas.ts";
+import { changeBody, generateBody, publishBody, scheduleParams } from "./schemas.ts";
 import {
+  createPublishedSchedule,
   createScheduleService,
   type Accounts,
+  type ChangeInput,
   type GenerateInput,
+  type PublishInput,
   type Setups,
   type Tournaments,
 } from "./service.ts";
@@ -51,5 +54,41 @@ export const scheduleRoutes: FastifyPluginAsync<{
       config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
     },
     (request) => schedule.generate(request.firebaseUid, request.params.id, request.body),
+  );
+
+  // Move a match (RALLY-216), or preview what moving it would break.
+  app.post<Tournament & { Body: ChangeInput }>(
+    "/:id/schedule/changes",
+    { schema: { params: scheduleParams, body: changeBody } },
+    (request) => schedule.change(request.firebaseUid, request.params.id, request.body),
+  );
+
+  // Publish the draft (RALLY-217), replacing what players saw before.
+  app.post<Tournament & { Body: PublishInput }>(
+    "/:id/schedule/publish",
+    { schema: { params: scheduleParams, body: publishBody } },
+    (request) => schedule.publish(request.firebaseUid, request.params.id, request.body),
+  );
+};
+
+// The published schedule (RALLY-217), for any signed-in user, under
+// /tournaments/:id/schedule/published. Registered on its own: the organizer
+// routes above need the organizer permission.
+export const publishedScheduleRoutes: FastifyPluginAsync<{
+  db: Database;
+  verifyIdToken: VerifyIdToken;
+  tournaments: Tournaments;
+  setups: Setups;
+}> = async (app, { db, verifyIdToken, tournaments, setups }) => {
+  const published = createPublishedSchedule({
+    schedules: createScheduleRepository(db),
+    tournaments,
+    setups,
+  });
+  app.addHook("preHandler", requireUser(verifyIdToken));
+  app.get<Tournament>(
+    "/:id/schedule/published",
+    { schema: { params: scheduleParams } },
+    (request) => published(request.params.id),
   );
 };

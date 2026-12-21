@@ -12,6 +12,7 @@ import {
 import {
   BRACKET_COLOUR,
   clock,
+  dateOf,
   dayGrid,
   placeholderLabel,
   poolColour,
@@ -22,7 +23,10 @@ import {
   type ScheduledMatch,
 } from "@/lib/schedule";
 import { dateTile, longDate } from "@/lib/tournament-dates";
+import { GestureDetector } from "react-native-gesture-handler";
 import { scheduleCopy } from "@/translations/schedule.en";
+import { cellKey, type ScheduleDrag } from "./scheduleDrag";
+import type { Target } from "./scheduleEdit";
 import { scheduleStyles as styles } from "./scheduleStyles";
 
 const copy = scheduleCopy;
@@ -42,6 +46,9 @@ const weekday = (date: string) => dateTile(`${date}T00:00`)?.day ?? date;
 // "Saturday, Nov 15" style title: "Sat, Nov 15, 2027" without the year.
 export const dayTitle = (date: string) =>
   longDate(`${date}T00:00`)?.replace(/, \d{4}$/, "") ?? date;
+
+// "Sat Nov 15" from a day's start.
+export const dayLabel = (time: string) => dayTitle(dateOf(time)).replace(",", "");
 
 export function DayPicker({
   dates,
@@ -92,56 +99,99 @@ const teamLines = (match: ScheduledMatch, names: Names): [string, string] =>
     ? [names.get(match.teamIds[0]) ?? "", names.get(match.teamIds[1]) ?? ""]
     : ((match.placeholders?.map(placeholderLabel) as [string, string]) ?? ["", ""]);
 
-function MatchCell({
-  match,
-  divisionId,
-  poolIds,
-  names,
-  time,
-  size,
-}: {
-  match: ScheduledMatch;
+// What every cell of a day's grid needs.
+type GridContext = {
   divisionId: string;
   poolIds: string[];
   names: Names;
-  time: string;
   size: ViewStyle;
-}) {
-  if (match.divisionId !== divisionId)
-    return (
-      <View style={[styles.cell, size, styles.cellOther, { borderLeftColor: "#c8ccc5" }]}>
-        <Text style={styles.cellRef}>{copy.otherDivision}</Text>
-      </View>
-    );
-  const [home, away] = teamLines(match, names);
-  const referee = match.refereeTeamId ? copy.referee(names.get(match.refereeTeamId) ?? "") : null;
+  // Editing (RALLY-216): tap a match, or hold and drag it to another cell.
+  drag?: ScheduleDrag;
+  onSelect?: (match: ScheduledMatch) => void;
+  // The first match picked for a swap (RALLY-306).
+  selected?: string | null;
+};
+
+// Another division's match: it takes the court, so it shows, dimmed.
+function OtherDivisionCell({ target, ctx }: { target: Target; ctx: GridContext }) {
   return (
     <View
-      accessible
-      accessibilityLabel={copy.cellLabel(time, match.court!, `${home} vs ${away}`, referee)}
-      style={[styles.cell, size, { borderLeftColor: poolColour(poolIds, match.poolId) }]}
+      ref={(view) => ctx.drag?.register(target, view)}
+      style={[styles.cell, ctx.size, styles.cellOther, { borderLeftColor: "#c8ccc5" }]}
     >
-      {match.code && <Text style={styles.cellCode}>{codeLabel(match.code)}</Text>}
-      <Text style={styles.cellTeam}>{home}</Text>
-      <Text style={styles.cellTeam}>{away}</Text>
-      {referee && <Text style={styles.cellRef}>{referee}</Text>}
+      <Text style={styles.cellRef}>{copy.otherDivision}</Text>
     </View>
   );
 }
 
-function Row({
-  row,
-  divisionId,
-  poolIds,
-  names,
+// The pool's colour on the left; locked, dragged and drop target looks.
+const cellStyle = (match: ScheduledMatch, { poolIds, size, drag, selected }: GridContext) => [
+  styles.cell,
   size,
+  { borderLeftColor: poolColour(poolIds, match.poolId) },
+  match.locked && styles.cellLocked,
+  drag?.dragging === match.key && styles.cellDragging,
+  drag?.over === cellKey({ court: match.court!, startsAt: match.startsAt! }) && styles.cellOver,
+  selected === match.key && styles.cellOver,
+];
+
+function MatchCell({
+  match,
+  time,
+  ctx,
 }: {
-  row: GridRow;
-  divisionId: string;
-  poolIds: string[];
-  names: Names;
-  size: ViewStyle;
+  match: ScheduledMatch;
+  time: string;
+  ctx: GridContext;
 }) {
+  const { drag, onSelect, names } = ctx;
+  const target = { court: match.court!, startsAt: match.startsAt! };
+  if (match.divisionId !== ctx.divisionId) return <OtherDivisionCell target={target} ctx={ctx} />;
+  const [home, away] = teamLines(match, names);
+  const referee = match.refereeTeamId ? copy.referee(names.get(match.refereeTeamId) ?? "") : null;
+  const cell = (
+    <Pressable
+      ref={(view) => drag?.register(target, view)}
+      accessibilityRole={onSelect ? "button" : undefined}
+      accessibilityLabel={copy.cellLabel(time, match.court!, `${home} vs ${away}`, referee)}
+      disabled={!onSelect}
+      onPress={() => onSelect?.(match)}
+      style={cellStyle(match, ctx)}
+    >
+      {match.code && <Text style={styles.cellCode}>{codeLabel(match.code)}</Text>}
+      <Text style={styles.cellTeam}>
+        {home}
+        {match.locked ? " 🔒" : ""}
+      </Text>
+      <Text style={styles.cellTeam}>{away}</Text>
+      {referee && <Text style={styles.cellRef}>{referee}</Text>}
+    </Pressable>
+  );
+  return drag && !match.locked ? (
+    <GestureDetector gesture={drag.gesture(match)}>{cell}</GestureDetector>
+  ) : (
+    cell
+  );
+}
+
+function FreeCell({ target, ctx }: { target: Target; ctx: GridContext }) {
+  return (
+    <View
+      ref={(view) => ctx.drag?.register(target, view)}
+      style={[
+        styles.cell,
+        ctx.size,
+        styles.cellFree,
+        ctx.drag?.over === cellKey(target) && styles.cellOver,
+      ]}
+      accessibilityLabel={copy.free}
+    >
+      <Text style={styles.freeText}>+</Text>
+    </View>
+  );
+}
+
+function Row({ row, ctx }: { row: GridRow; ctx: GridContext }) {
   const time = clock(row.startsAt);
   return (
     <View style={styles.gridRow}>
@@ -150,23 +200,9 @@ function Row({
       </View>
       {row.courts.map((match, court) =>
         match ? (
-          <MatchCell
-            key={match.key}
-            match={match}
-            divisionId={divisionId}
-            poolIds={poolIds}
-            names={names}
-            time={time}
-            size={size}
-          />
+          <MatchCell key={match.key} match={match} time={time} ctx={ctx} />
         ) : (
-          <View
-            key={court}
-            style={[styles.cell, size, styles.cellFree]}
-            accessibilityLabel={copy.free}
-          >
-            <Text style={styles.freeText}>+</Text>
-          </View>
+          <FreeCell key={court} target={{ court: court + 1, startsAt: row.startsAt }} ctx={ctx} />
         ),
       )}
     </View>
@@ -179,17 +215,29 @@ export function ScheduleGrid({
   schedule,
   division,
   date,
+  drag,
+  onSelect,
+  selected,
 }: {
   schedule: Schedule;
   division: DivisionSummary;
   date: string;
+  drag?: ScheduleDrag;
+  onSelect?: (match: ScheduledMatch) => void;
+  selected?: string | null;
 }) {
   const courts = schedule.courts ?? 0;
-  const names: Names = new Map(schedule.teams.map((team) => [team.id, team.name]));
-  const poolIds = division.pools.map((pool) => pool.id);
   const rows = dayGrid(schedule.schedule?.matches ?? [], date, courts);
   const width = cellWidth(useWindowDimensions().width, courts);
-  const size: ViewStyle = { width, flex: 0 };
+  const ctx: GridContext = {
+    divisionId: division.id,
+    poolIds: division.pools.map((pool) => pool.id),
+    names: new Map(schedule.teams.map((team) => [team.id, team.name])),
+    size: { width, flex: 0 },
+    drag,
+    onSelect,
+    selected,
+  };
   return (
     <ScrollView horizontal contentContainerStyle={{ flexGrow: 1 }}>
       <View style={[styles.grid, { flex: 1 }]} accessibilityLabel={copy.gridLabel(dayTitle(date))}>
@@ -202,14 +250,7 @@ export function ScheduleGrid({
           ))}
         </View>
         {rows.map((row) => (
-          <Row
-            key={row.startsAt}
-            row={row}
-            divisionId={division.id}
-            poolIds={poolIds}
-            names={names}
-            size={size}
-          />
+          <Row key={row.startsAt} row={row} ctx={ctx} />
         ))}
       </View>
     </ScrollView>

@@ -111,6 +111,7 @@ export const notGenerated = (): Schedule => ({
   ],
   teams: TEAM_NAMES.map((name, index) => ({ id: team(index + 1), name, divisionId: "d1" })),
   schedule: null,
+  published: null,
 });
 
 export const generated = (

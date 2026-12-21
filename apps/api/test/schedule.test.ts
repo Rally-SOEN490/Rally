@@ -11,12 +11,20 @@ import { defaultDays, parseDays } from "../src/modules/scheduling/days.ts";
 import { divisionMatches } from "../src/modules/scheduling/matches.ts";
 import { testDb } from "./helpers.ts";
 import {
+  fourPoolsOfThree,
+  generate,
+  getSchedule,
+  options,
+  scheduleUrl,
+  weekend,
+  type Match,
+} from "./schedule-helpers.ts";
+import {
   call,
   coed,
   cup,
   draft,
   pool,
-  savePlayoffs,
   savePools,
   saveAssignment,
   teamIds,
@@ -25,48 +33,6 @@ import {
 } from "./game-setup-helpers.ts";
 
 // RALLY-83: the matches built from Game set up, and the Schedule tab's API.
-
-type Match = {
-  key: string;
-  phase: "POOL" | "PLAYOFF";
-  code: string | null;
-  teamIds: string[];
-  placeholders: [string, string] | null;
-  court: number | null;
-  startsAt: string | null;
-  refereeTeamId: string | null;
-  unscheduledReason: string | null;
-};
-
-const scheduleUrl = (tournamentId = cup, path = "") =>
-  `/tournaments/${tournamentId}/schedule${path}`;
-const getSchedule = (uid: string | null = "Verdun Volley", tournamentId = cup) =>
-  call("GET", uid, scheduleUrl(tournamentId));
-const generate = (payload: object, uid = "Verdun Volley", tournamentId = cup) =>
-  call("POST", uid, scheduleUrl(tournamentId, "/generate"), payload);
-
-// The mockup's weekend: Sat 9:00–18:00 and Sun 9:00–14:00.
-const weekend = [
-  { startsAt: "2027-11-15T09:00", endsAt: "2027-11-15T18:00" },
-  { startsAt: "2027-11-16T09:00", endsAt: "2027-11-16T14:00" },
-];
-const options = { teamReferees: true, maxMatchesPerDay: 3, days: weekend };
-
-// Co-ed B's 12 teams in 4 pools of 3, the top 8 to a Gold bracket with a 3rd place game.
-const fourPoolsOfThree = async () => {
-  const saved = await savePools({
-    format: "NORMAL",
-    pools: ["A", "B", "C", "D"].map((letter) => pool(`Pool ${letter}`, 3)),
-  });
-  expect(saved.statusCode).toBe(200);
-  const poolIds = saved.json().pools.pools.map((p: { id: string }) => p.id) as string[];
-  const assigned = await saveAssignment(
-    poolIds.map((poolId, i) => ({ poolId, teamIds: teamIds.slice(3 * i, 3 * i + 3) })),
-  );
-  expect(assigned.statusCode).toBe(200);
-  const playoffs = await savePlayoffs({ name: "Gold bracket", teamCount: 8, thirdPlaceGame: true });
-  expect(playoffs.statusCode).toBe(200);
-};
 
 describe("match length", () => {
   test("the default pool format books 50 minutes, like the mockups", () => {

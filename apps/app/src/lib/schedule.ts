@@ -39,9 +39,25 @@ export type ScheduledMatch = {
   unscheduledReason: string | null;
 };
 
+export type ProblemCode =
+  | "NO_SUCH_COURT"
+  | "OUTSIDE_DAYS"
+  | "REFEREES_OWN_MATCH"
+  | "BEFORE_PREREQUISITE"
+  | "COURT_DOUBLE_BOOKED"
+  | "TEAM_PLAYS_TWICE"
+  | "SHORT_REST"
+  | "REFEREES_TWICE"
+  | "PLAYS_AND_REFEREES"
+  | "OVER_DAILY_LIMIT";
+
+// An ERROR blocks publishing (RALLY-217); a WARNING asks the organizer to
+// confirm. `teamIds` are the teams it's about.
 export type ScheduleProblem = {
   severity: "ERROR" | "WARNING";
+  code: ProblemCode;
   matchKeys: string[];
+  teamIds: string[];
   message: string;
 };
 
@@ -77,6 +93,8 @@ export type Schedule = {
     matches: ScheduledMatch[];
     problems: ScheduleProblem[];
   } | null;
+  // What players see (RALLY-217), and whether the draft has changed since.
+  published: { version: number; publishedAt: string; upToDate: boolean } | null;
 };
 
 const schedulePath = (id: string) => `/tournaments/${id}/schedule`;
@@ -89,6 +107,88 @@ export const generateSchedule = (
   id: string,
   options: ScheduleOptions,
 ): Promise<Schedule> => request(user, "POST", `${schedulePath(id)}/generate`, options);
+
+// One change to the draft. MOVE also places a match that didn't fit
+// (RALLY-216); SWAP, REMOVE and LOCK come with RALLY-306.
+export type ScheduleChange =
+  | { kind: "MOVE"; matchKey: string; court: number; startsAt: string }
+  | { kind: "SWAP"; matchKey: string; otherKey: string }
+  | { kind: "REMOVE"; matchKey: string }
+  | { kind: "LOCK"; matchKey: string; locked: boolean };
+
+// The change that puts things back, for Undo. A removed match goes back to its
+// court and time; one placed from the list goes back to the list.
+export const undoOf = (change: ScheduleChange, before: ScheduledMatch): ScheduleChange => {
+  switch (change.kind) {
+    case "SWAP":
+      return change;
+    case "LOCK":
+      return { ...change, locked: !change.locked };
+    case "MOVE":
+    case "REMOVE":
+      return restoreOf(before);
+  }
+};
+
+// Back to where a match was: its court and time, or the list it came from.
+export const restoreOf = (before: ScheduledMatch): ScheduleChange =>
+  before.court !== null && before.startsAt !== null
+    ? { kind: "MOVE", matchKey: before.key, court: before.court, startsAt: before.startsAt }
+    : { kind: "REMOVE", matchKey: before.key };
+
+// With preview, nothing is saved: the answer only lists the new problems.
+export const previewChange = (
+  user: User,
+  id: string,
+  change: ScheduleChange,
+): Promise<{ newProblems: ScheduleProblem[] }> =>
+  request(user, "POST", `${schedulePath(id)}/changes`, { preview: true, change });
+
+export const applyChange = (
+  user: User,
+  id: string,
+  change: ScheduleChange,
+): Promise<Schedule & { newProblems: ScheduleProblem[] }> =>
+  request(user, "POST", `${schedulePath(id)}/changes`, { preview: false, change });
+
+// Publish (RALLY-217): players see this version; publishing again replaces it.
+export const publishSchedule = (
+  user: User,
+  id: string,
+  acknowledgeWarnings: boolean,
+): Promise<Schedule> =>
+  request(user, "POST", `${schedulePath(id)}/publish`, { acknowledgeWarnings });
+
+// Why the draft can't be published yet, as the server decides it too.
+export type PublishBlocker = "OUT_OF_DATE" | "OFF_GRID" | "ERRORS";
+
+export const publishBlocker = (schedule: Schedule): PublishBlocker | null => {
+  const draft = schedule.schedule;
+  if (!draft) return null;
+  if (draft.outOfDate) return "OUT_OF_DATE";
+  if (draft.matches.some((match) => match.startsAt === null)) return "OFF_GRID";
+  if (draft.problems.some((problem) => problem.severity === "ERROR")) return "ERRORS";
+  return null;
+};
+
+// The publish screen's summary: matches, the busiest day, referee duties.
+export const publishSummary = (schedule: Schedule) => {
+  const matches = schedule.schedule?.matches ?? [];
+  const duties = new Map<string, number>();
+  for (const team of schedule.teams) duties.set(team.id, 0);
+  for (const match of matches)
+    if (match.refereeTeamId)
+      duties.set(match.refereeTeamId, (duties.get(match.refereeTeamId) ?? 0) + 1);
+  const counts = [...duties.values()];
+  return {
+    poolMatches: matches.filter((m) => m.phase === "POOL").length,
+    playoffMatches: matches.filter((m) => m.phase === "PLAYOFF").length,
+    mostInADay: mostMatchesInADay(matches),
+    duties: counts.length > 0 ? ([Math.min(...counts), Math.max(...counts)] as const) : null,
+    locked: matches.filter((m) => m.locked).length,
+    warnings: (schedule.schedule?.problems ?? []).filter((p) => p.severity === "WARNING"),
+  };
+};
 
 // ---------- What the tab shows ----------
 
@@ -201,3 +301,51 @@ export const daysProblem = (days: ScheduleDay[]): DaysProblem | null => {
   if (days.some((day) => day.endsAt <= day.startsAt)) return "endBeforeStart";
   return null;
 };
+
+// ---------- Problems in words ----------
+
+type Names = Map<string, string>;
+
+// Playoff matches whose teams aren't known yet, in words.
+const PLAYOFF_NAMES: Record<string, string> = { F: "the final", "3RD": "the 3rd place game" };
+
+// "Net Profits – Block Party", or "QF1" and "the final" before the playoff
+// teams are known.
+export const matchLabel = (match: ScheduledMatch, names: Names) =>
+  match.teamIds.length === 2
+    ? `${names.get(match.teamIds[0]) ?? "?"} – ${names.get(match.teamIds[1]) ?? "?"}`
+    : (PLAYOFF_NAMES[match.code ?? ""] ?? match.code ?? "");
+
+export type ProblemWords = {
+  team: string;
+  // The other match the problem is with, and where it is.
+  other: string;
+  court: string;
+  max: number | null;
+};
+
+// What a problem's message needs: the team's name and the other match.
+export const problemWords = (
+  problem: ScheduleProblem,
+  matches: ScheduledMatch[],
+  names: Names,
+  maxPerDay: number | null,
+  // The match being looked at, when there is one.
+  focus?: string,
+): ProblemWords => {
+  // The match it's with: not the one being looked at, or else the second one.
+  const otherKey = focus
+    ? (problem.matchKeys.find((key) => key !== focus) ?? problem.matchKeys[0])
+    : problem.matchKeys[problem.matchKeys.length - 1];
+  const other = matches.find((match) => match.key === otherKey);
+  return {
+    team: names.get(problem.teamIds[0] ?? "") ?? "",
+    other: other ? matchLabel(other, names) : "",
+    court: other?.court ? String(other.court) : "",
+    max: maxPerDay,
+  };
+};
+
+// Errors first, then warnings.
+export const sortProblems = (problems: ScheduleProblem[]) =>
+  [...problems].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "ERROR" ? -1 : 1));

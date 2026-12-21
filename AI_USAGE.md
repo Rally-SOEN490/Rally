@@ -58,6 +58,9 @@ List every substantive feature, as defined in [rubric §1](docs/course/soen-490/
 | Game set up: pools and playoffs  | RALLY-79 (#101), RALLY-81 (#103), pull request not opened yet                                                              | 50% or more AI-generated |
 | Opt-in email printing            | RALLY-228 (#314), RALLY-309 (#463), PR [#465](https://github.com/Rally-SOEN490/Rally/pull/465)                             | 50% or more AI-generated |
 | Schedule generation             | RALLY-83 (#105), RALLY-301 (#458), PR [#462](https://github.com/Rally-SOEN490/Rally/pull/462)                              | 50% or more AI-generated |
+| Schedule editing                | RALLY-216 (#292), PR [#475](https://github.com/Rally-SOEN490/Rally/pull/475)                               | 50% or more AI-generated |
+| Schedule tools: swap, lock, remove | RALLY-306 (#459), PR [#476](https://github.com/Rally-SOEN490/Rally/pull/476)                            | 50% or more AI-generated |
+| Schedule publishing             | RALLY-217 (#293), pull request not opened yet                                                                              | 50% or more AI-generated |
 
 ## Feature descriptions
 
@@ -191,6 +194,36 @@ Claude Code (Claude Opus 5.5) was used to help. From Vincent's spike (#362) and 
 Verification: the [generator matrix tests](apps/api/test/schedule-matrix.test.ts) generate schedules for every team count from 2 to 32, uneven pools, brackets of 2, 4, 8 and 16 with and without a 3rd place game, 1 to 10 courts, several days and divisions, daily limits and both referee modes, and check every rule on each. The [route tests](apps/api/test/schedule.test.ts) cover Generate, saving the draft, what doesn't fit, out-of-date drafts, cross-pool divisions, the rate limit and permissions; the [scheduler tests](apps/api/test/scheduling.test.ts) cover referees, rest, the daily limit and the end of the day. The [Schedule tab tests](apps/app/tests/components/gameSetupSchedule.test.tsx) cover the options, the days, Generate and the grid. The tab was run end to end on the iOS simulator and the web.
 
 Problems and corrections: the matrix tests showed that cross-pool divisions were scheduled as plain round robins, so they now wait for RALLY-213. On the iOS simulator the grid's columns didn't line up and Generate left the new grid off-screen; both were fixed. After Hoang Vu's review: the scheduler closed a court for the rest of the day when its most urgent match was too long, even if a shorter one fit, and now places the most urgent match that fits; `prisma format` had reformatted unrelated models, which were restored; and the ordinals in the bracket placeholders ("1st A") moved to the translation file.
+
+### RALLY-216: Edit the schedule
+
+Issue: [#292](https://github.com/Rally-SOEN490/Rally/issues/292). Pull request: [#475](https://github.com/Rally-SOEN490/Rally/pull/475).
+
+Claude Code (Claude Opus 5.5) was used to help. From Vincent's Figma mockups (section 3, "Change a match"), it wrote the changes endpoint (`POST /tournaments/:id/schedule/changes`, with a preview that saves nothing), the problem codes that name the teams involved, the move sheet, dragging a match onto another cell, the problems list, placing matches that didn't fit, and the tests. Vincent chose to build editing in this iteration and how a move behaves: a move that breaks a rule is still saved, and its errors block publishing (RALLY-217).
+
+Verification: the [edit tests](apps/api/test/schedule-edit.test.ts) cover moves onto free and busy courts, team and referee clashes, the day's hours, playoff order, the daily limit, preview, placing a match that didn't fit, refused changes and permissions, and that only the problems a change brings are reported. The [Schedule tab tests](apps/app/tests/components/gameSetupSchedule.test.tsx) cover the move sheet, the problem shown before a move, a failed move, cancelling, the problems list and placing a match. The tab was checked on the iOS simulator.
+
+Problems and corrections: on the iOS simulator the sheet's Day, Start time and Court fields collapsed because they used a style meant to share a row's width; they now take their own height. After rebasing onto main, the problem keys are sorted with `localeCompare`, as asked in #462's review.
+
+### RALLY-306: Swap, lock and remove matches
+
+Issue: [#459](https://github.com/Rally-SOEN490/Rally/issues/459). Pull request: [#476](https://github.com/Rally-SOEN490/Rally/pull/476).
+
+Claude Code (Claude Opus 5.5) was used to help. From Vincent's Figma mockups, it wrote the Swap, Remove and Lock changes on the changes endpoint, the scheduler change that keeps locked matches in place when the organizer generates again, the tool bar above the grid, the Undo toast, and the tests. Vincent chose the behaviour from his mockups.
+
+Verification: the [tool tests](apps/api/test/schedule-tools.test.ts) cover swapping the final and the 3rd place game, each match keeping its length, a swap that breaks the playoff order, removing a match and placing it again, and locks: a locked match can't be moved, swapped or removed, and Generate keeps it while moving unlocked ones back. The [generator matrix tests](apps/api/test/schedule-matrix.test.ts) check that other matches keep clear of a locked match's court and teams, a locked final still comes after the semifinals, locking every match gives the same schedule back, and dedicated referees. The [Schedule tab tests](apps/app/tests/components/gameSetupSchedule.test.tsx) cover each tool with Undo, the question before a swap that breaks a rule, and a failed change.
+
+Problems and corrections: main's end-of-day fix from #462's review and the locked-match logic both changed the scheduler's main step, so they were merged by hand; choosing the next match moved into its own function to stay under the complexity limit. The branch and its comments first used the wrong key (RALLY-302); they now use RALLY-306.
+
+### RALLY-217: Publish the schedule
+
+Issue: [#293](https://github.com/Rally-SOEN490/Rally/issues/293). Pull request not opened yet.
+
+Claude Code (Claude Opus 5.5) was used to help. It wrote the publish endpoint (`POST /tournaments/:id/schedule/publish`, which copies the draft into the published schedule in one transaction, one version up), the published schedule for players (`GET /tournaments/:id/schedule/published`), the migration, the publish summary from Vincent's Figma mockups, and the tests. Vincent chose what blocks publishing from his spike (#362): errors, matches off the grid and pools changed since Generate block it, and warnings need the organizer's acknowledgement.
+
+Verification: the [publish tests](apps/api/test/schedule-publish.test.ts) cover the first version, publishing again, that players never see the draft or a newer Generate until it is published, each thing that blocks publishing, acknowledging warnings, that only the organizer publishes, who can see the published schedule, and a large single pool. The [Schedule tab tests](apps/app/tests/components/gameSetupSchedule.test.tsx) cover publishing from the summary, warnings, the reasons Publish is off, unpublished changes and a refusal from the server.
+
+Problems and corrections: None found. The schedule notification (#297) and the player screens (RALLY-90) are not part of this work, so #293 stays open.
 
 ## Additional assisted work
 
