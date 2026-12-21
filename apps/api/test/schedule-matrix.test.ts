@@ -452,3 +452,74 @@ describe("a large tournament", () => {
     expect(unscheduled).toEqual([]);
   });
 });
+
+const lockedShape = { teams: 12, pools: 3, playoffTeams: 8, thirdPlace: true };
+
+// Generates once, then locks some matches somewhere else and generates again.
+const regenerate = (pick: (slots: ScheduleSlot[]) => ScheduleSlot[]) => {
+  const base = input([division(lockedShape)]);
+  const first = generateSchedule(base).slots;
+  const fixed = pick(first);
+  return { fixed, ...expectValid({ ...base, fixed }) };
+};
+
+describe("locked matches (RALLY-306)", () => {
+  test("a locked match keeps its court, time and referee", () => {
+    const moved = (slots: ScheduleSlot[]) => {
+      const slot = slots.find((s) => s.matchId.startsWith("pool:"))!;
+      // Late in the afternoon, on court 3.
+      const startsAt = new Date(DAYS[0].startsAt.getTime() + 6 * 60 * MINUTE);
+      return [
+        {
+          ...slot,
+          court: 3,
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + (slot.endsAt.getTime() - slot.startsAt.getTime())),
+        },
+      ];
+    };
+    const { fixed, slots } = regenerate(moved);
+    const kept = slots.find((s) => s.matchId === fixed[0].matchId)!;
+    expect(kept).toEqual(fixed[0]);
+  });
+
+  test("other matches keep clear of a locked match's court and teams", () => {
+    const { fixed, slots, matches } = regenerate((first) => first.filter((_, i) => i % 5 === 0));
+    for (const lock of fixed) {
+      const teams = matches.get(lock.matchId)!.teamIds;
+      for (const slot of slots) {
+        if (slot.matchId === lock.matchId) continue;
+        const overlaps = slot.startsAt < lock.endsAt && lock.startsAt < slot.endsAt;
+        if (!overlaps) continue;
+        expect(slot.court).not.toBe(lock.court);
+        expect(matches.get(slot.matchId)!.teamIds.some((t) => teams.includes(t))).toBe(false);
+      }
+    }
+  });
+});
+
+describe("locked matches: order, all locked, referees", () => {
+  test("a locked final at its old time still comes after the semifinals", () => {
+    const { slots } = regenerate((first) => first.filter((s) => s.matchId === "div:F"));
+    const at = (code: string) => slots.find((s) => s.matchId === `div:${code}`)!;
+    expect(at("SF1").endsAt <= at("F").startsAt).toBe(true);
+  });
+
+  test("locking every match gives the same schedule back", () => {
+    const base = input([division(lockedShape)]);
+    const first = generateSchedule(base).slots;
+    const again = generateSchedule({ ...base, fixed: first }).slots;
+    expect(again).toEqual(first);
+  });
+
+  test("dedicated referees: locked matches lose their team referee too", () => {
+    const base = input([division(lockedShape)]);
+    const first = generateSchedule(base).slots;
+    const { slots } = generateSchedule({
+      ...base,
+      referees: "DEDICATED",
+      fixed: first.slice(0, 3),
+    });
+    expect(slots.every((s) => s.refereeTeamId === null)).toBe(true);
+  });
+});

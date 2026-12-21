@@ -108,6 +108,8 @@ type GridContext = {
   // Editing (RALLY-216): tap a match, or hold and drag it to another cell.
   drag?: ScheduleDrag;
   onSelect?: (match: ScheduledMatch) => void;
+  // The first match picked for a swap (RALLY-306).
+  selected?: string | null;
 };
 
 // Another division's match: it takes the court, so it shows, dimmed.
@@ -123,13 +125,14 @@ function OtherDivisionCell({ target, ctx }: { target: Target; ctx: GridContext }
 }
 
 // The pool's colour on the left; locked, dragged and drop target looks.
-const cellStyle = (match: ScheduledMatch, { poolIds, size, drag }: GridContext) => [
+const cellStyle = (match: ScheduledMatch, { poolIds, size, drag, selected }: GridContext) => [
   styles.cell,
   size,
   { borderLeftColor: poolColour(poolIds, match.poolId) },
   match.locked && styles.cellLocked,
   drag?.dragging === match.key && styles.cellDragging,
   drag?.over === cellKey({ court: match.court!, startsAt: match.startsAt! }) && styles.cellOver,
+  selected === match.key && styles.cellOver,
 ];
 
 function MatchCell({
@@ -214,12 +217,14 @@ export function ScheduleGrid({
   date,
   drag,
   onSelect,
+  selected,
 }: {
   schedule: Schedule;
   division: DivisionSummary;
   date: string;
   drag?: ScheduleDrag;
   onSelect?: (match: ScheduledMatch) => void;
+  selected?: string | null;
 }) {
   const courts = schedule.courts ?? 0;
   const rows = dayGrid(schedule.schedule?.matches ?? [], date, courts);
@@ -231,6 +236,7 @@ export function ScheduleGrid({
     size: { width, flex: 0 },
     drag,
     onSelect,
+    selected,
   };
   return (
     <ScrollView horizontal contentContainerStyle={{ flexGrow: 1 }}>

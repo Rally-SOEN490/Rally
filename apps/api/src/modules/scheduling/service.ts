@@ -4,10 +4,16 @@
 import type { PoolFormat } from "../../../../shared/game-setup.ts";
 import type { AccountRole } from "../../permissions.ts";
 import { defaultDays, parseDays, toLocalDay, type DaysProblem, type LocalDay } from "./days.ts";
-import { generateSchedule } from "./generate.ts";
-import { divisionMatches, schedulable, type DivisionSetup } from "./matches.ts";
+import { generateSchedule, type ScheduleSlot } from "./generate.ts";
+import { divisionMatches, schedulable, type DivisionMatch, type DivisionSetup } from "./matches.ts";
 import type { ScheduleRepository } from "./repository.ts";
-import { applyChange, newProblems, type ChangeRefusal, type DraftSlot } from "./edit.ts";
+import {
+  applyChange,
+  newProblems,
+  type ChangeRefusal,
+  type DraftSlot,
+  type ScheduleChange,
+} from "./edit.ts";
 import {
   draftProblems,
   scheduleInput,
@@ -50,13 +56,24 @@ type Deps = {
 // A change as the app sends it: times are Montreal times.
 export type ChangeInput = {
   preview: boolean;
-  change: { kind: "MOVE"; matchKey: string; court: number; startsAt: string };
+  change:
+    | { kind: "MOVE"; matchKey: string; court: number; startsAt: string }
+    | Exclude<ScheduleChange, { kind: "MOVE" }>;
+};
+
+// The change with its time as a moment, or null if the time doesn't exist.
+const toChange = (change: ChangeInput["change"]): ScheduleChange | null => {
+  if (change.kind !== "MOVE") return change;
+  const startsAt = fromMontrealTime(change.startsAt);
+  return startsAt && { ...change, startsAt };
 };
 
 const refusals: Record<ChangeRefusal, [number, string]> = {
   unknownMatch: [404, "This match isn't in the schedule. Reload and try again."],
   noSuchCourt: [400, "That court doesn't exist."],
   locked: [409, "This match is locked. Unlock it to change it."],
+  notPlaced: [409, "This match isn't on the grid. Place it first."],
+  sameMatch: [400, "Pick another match to swap with."],
 };
 
 const changed = (before: DraftSlot[], after: DraftSlot[]) =>
@@ -80,6 +97,24 @@ const daysMessages: Record<DaysProblem, string> = {
 };
 
 const DEFAULT_OPTIONS = { teamReferees: true, maxMatchesPerDay: 3 };
+
+// The draft's locked matches that are still in the Game set up, for Generate.
+const lockedSlots = (slots: DraftSlot[], matches: DivisionMatch[]): ScheduleSlot[] => {
+  const known = new Set(matches.map((match) => match.id));
+  return slots.flatMap((slot) =>
+    slot.locked && slot.court !== null && slot.startsAt && slot.endsAt && known.has(slot.matchKey)
+      ? [
+          {
+            matchId: slot.matchKey,
+            court: slot.court,
+            startsAt: slot.startsAt,
+            endsAt: slot.endsAt,
+            refereeTeamId: slot.refereeTeamId,
+          },
+        ]
+      : [],
+  );
+};
 
 // The caller's own tournament and its ready divisions' matches. Anyone else's
 // tournament is "not found", so nobody learns what exists. The route already
@@ -113,14 +148,13 @@ const createChange =
     if (!draft) throw httpError(404, "Generate a schedule first.");
     if (!tournament.courts)
       throw httpError(409, "Set the number of courts in the tournament's details first.");
-    const startsAt = fromMontrealTime(input.change.startsAt);
-    if (!startsAt) throw httpError(400, "That time doesn't exist.");
+    const scheduleChange = toChange(input.change);
+    if (!scheduleChange) throw httpError(400, "That time doesn't exist.");
     const minutes = new Map(matches.map((match) => [match.id, match.minutes]));
-    const slots = applyChange(
-      draft.slots,
-      { ...input.change, startsAt },
-      { courts: tournament.courts, minutesOf: (key) => minutes.get(key) },
-    );
+    const slots = applyChange(draft.slots, scheduleChange, {
+      courts: tournament.courts,
+      minutesOf: (key) => minutes.get(key),
+    });
     if (typeof slots === "string") throw httpError(...refusals[slots]);
 
     const problems = newProblems(
@@ -166,8 +200,19 @@ export const createScheduleService = ({ schedules, accounts, tournaments, setups
       teamReferees: input.teamReferees,
       maxMatchesPerDay: input.maxMatchesPerDay,
     };
-    const result = generateSchedule(scheduleInput(tournament.courts, days, options, matches));
-    await schedules.replaceDraft(tournamentId, options, days, toSlotsToSave(result, matches));
+    // Locked matches of the current draft keep their place (RALLY-306).
+    const fixed = lockedSlots((await schedules.findDraft(tournamentId))?.slots ?? [], matches);
+    const result = generateSchedule({
+      ...scheduleInput(tournament.courts, days, options, matches),
+      fixed,
+    });
+    const locked = new Set(fixed.map((slot) => slot.matchId));
+    await schedules.replaceDraft(
+      tournamentId,
+      options,
+      days,
+      toSlotsToSave(result, matches, locked),
+    );
     return get(firebaseUid, tournamentId);
   };
 
