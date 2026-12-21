@@ -58,6 +58,7 @@ List every substantive feature, as defined in [rubric §1](docs/course/soen-490/
 | Game set up: pools and playoffs  | RALLY-79 (#101), RALLY-81 (#103), pull request not opened yet                                                              | 50% or more AI-generated |
 | Opt-in email printing            | RALLY-228 (#314), RALLY-309 (#463), PR [#465](https://github.com/Rally-SOEN490/Rally/pull/465)                             | 50% or more AI-generated |
 | Schedule generation             | RALLY-83 (#105), RALLY-301 (#458), PR [#462](https://github.com/Rally-SOEN490/Rally/pull/462)                              | 50% or more AI-generated |
+| Schedule editing                | RALLY-216 (#292), pull request not opened yet                                                                              | 50% or more AI-generated |
 
 ## Feature descriptions
 
@@ -191,6 +192,16 @@ Claude Code (Claude Opus 5.5) was used to help. From Vincent's spike (#362) and 
 Verification: the [generator matrix tests](apps/api/test/schedule-matrix.test.ts) generate schedules for every team count from 2 to 32, uneven pools, brackets of 2, 4, 8 and 16 with and without a 3rd place game, 1 to 10 courts, several days and divisions, daily limits and both referee modes, and check every rule on each. The [route tests](apps/api/test/schedule.test.ts) cover Generate, saving the draft, what doesn't fit, out-of-date drafts, cross-pool divisions, the rate limit and permissions; the [scheduler tests](apps/api/test/scheduling.test.ts) cover referees, rest, the daily limit and the end of the day. The [Schedule tab tests](apps/app/tests/components/gameSetupSchedule.test.tsx) cover the options, the days, Generate and the grid. The tab was run end to end on the iOS simulator and the web.
 
 Problems and corrections: the matrix tests showed that cross-pool divisions were scheduled as plain round robins, so they now wait for RALLY-213. On the iOS simulator the grid's columns didn't line up and Generate left the new grid off-screen; both were fixed. After Hoang Vu's review: the scheduler closed a court for the rest of the day when its most urgent match was too long, even if a shorter one fit, and now places the most urgent match that fits; `prisma format` had reformatted unrelated models, which were restored; and the ordinals in the bracket placeholders ("1st A") moved to the translation file.
+
+### RALLY-216: Edit the schedule
+
+Issue: [#292](https://github.com/Rally-SOEN490/Rally/issues/292). Pull request not opened yet.
+
+Claude Code (Claude Opus 5.5) was used to help. From Vincent's Figma mockups (section 3, "Change a match"), it wrote the changes endpoint (`POST /tournaments/:id/schedule/changes`, with a preview that saves nothing), the problem codes that name the teams involved, the move sheet, dragging a match onto another cell, the problems list, placing matches that didn't fit, and the tests. Vincent chose to build editing in this iteration and how a move behaves: a move that breaks a rule is still saved, and its errors block publishing (RALLY-217).
+
+Verification: the [edit tests](apps/api/test/schedule-edit.test.ts) cover moves onto free and busy courts, team and referee clashes, the day's hours, playoff order, the daily limit, preview, placing a match that didn't fit, refused changes and permissions, and that only the problems a change brings are reported. The [Schedule tab tests](apps/app/tests/components/gameSetupSchedule.test.tsx) cover the move sheet, the problem shown before a move, a failed move, cancelling, the problems list and placing a match. The tab was checked on the iOS simulator.
+
+Problems and corrections: on the iOS simulator the sheet's Day, Start time and Court fields collapsed because they used a style meant to share a row's width; they now take their own height. After rebasing onto main, the problem keys are sorted with `localeCompare`, as asked in #462's review.
 
 ## Additional assisted work
 
