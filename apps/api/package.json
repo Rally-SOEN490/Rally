@@ -21,30 +21,30 @@
     "postinstall": "prisma generate"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1184.0",
-    "@aws-sdk/s3-request-presigner": "^3.1184.0",
+    "@aws-sdk/client-s3": "^3.1193.0",
+    "@aws-sdk/s3-request-presigner": "^3.1193.0",
     "@fastify/cors": "11.4.3",
-    "@fastify/multipart": "^10.1.9",
+    "@fastify/multipart": "^10.1.10",
     "@fastify/rate-limit": "^11.3.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "dotenv": "18.0.10",
-    "fastify": "5.12.8",
-    "file-type": "^22.3.0",
-    "firebase-admin": "14.5.1"
+    "fastify": "5.12.10",
+    "file-type": "^22.4.0",
+    "firebase-admin": "14.7.0"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@vitest/coverage-v8": "5.1.2",
-    "eslint": "10.16.0",
-    "eslint-config-prettier": "10.1.9",
+    "eslint": "10.17.0",
+    "eslint-config-prettier": "10.2.0",
     "globals": "17.15.0",
-    "prettier": "3.10.2",
+    "prettier": "3.10.3",
     "prisma": "7.10.1",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "typescript-cli": "npm:typescript@7.0.2",
-    "typescript-eslint": "8.74.0",
+    "typescript-eslint": "8.76.0",
     "vitest": "5.1.2"
   }
 }
