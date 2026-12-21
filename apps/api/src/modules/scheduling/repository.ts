@@ -14,6 +14,7 @@ export type SlotToSave = {
   startsAt: Date | null;
   endsAt: Date | null;
   refereeTeamId: string | null;
+  locked: boolean;
   unscheduledReason: string | null;
 };
 

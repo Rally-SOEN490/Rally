@@ -178,7 +178,11 @@ export const toScheduleResponse = (
 });
 
 // Generate's result as rows: placed matches, then the ones that didn't fit.
-export const toSlotsToSave = (result: ScheduleResult, matches: DivisionMatch[]): SlotToSave[] => {
+export const toSlotsToSave = (
+  result: ScheduleResult,
+  matches: DivisionMatch[],
+  locked: Set<string> = new Set(),
+): SlotToSave[] => {
   const divisionOf = new Map(matches.map((match) => [match.id, match.divisionId]));
   return [
     ...result.slots.map((slot) => ({
@@ -188,6 +192,7 @@ export const toSlotsToSave = (result: ScheduleResult, matches: DivisionMatch[]):
       startsAt: slot.startsAt,
       endsAt: slot.endsAt,
       refereeTeamId: slot.refereeTeamId,
+      locked: locked.has(slot.matchId),
       unscheduledReason: null,
     })),
     ...result.unscheduled.map(({ matchId, reason }) => ({
@@ -197,6 +202,7 @@ export const toSlotsToSave = (result: ScheduleResult, matches: DivisionMatch[]):
       startsAt: null,
       endsAt: null,
       refereeTeamId: null,
+      locked: false,
       unscheduledReason: reason,
     })),
   ];

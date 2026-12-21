@@ -35,7 +35,9 @@ export const generateBody = exactly({
   },
 });
 
-// One change to the draft (RALLY-216). With preview, nothing is saved: the
+const matchKey = { type: "string", minLength: 1, maxLength: 200 };
+
+// One change to the draft (RALLY-216, RALLY-306). With preview, nothing is saved: the
 // answer says which problems the change would bring.
 export const changeBody = exactly({
   preview: { type: "boolean" },
@@ -43,10 +45,13 @@ export const changeBody = exactly({
     oneOf: [
       exactly({
         kind: { const: "MOVE" },
-        matchKey: { type: "string", minLength: 1, maxLength: 200 },
+        matchKey,
         court: { type: "integer", minimum: 1, maximum: 100 },
         startsAt: montrealTime,
       }),
+      exactly({ kind: { const: "SWAP" }, matchKey, otherKey: matchKey }),
+      exactly({ kind: { const: "REMOVE" }, matchKey }),
+      exactly({ kind: { const: "LOCK" }, matchKey, locked: { type: "boolean" } }),
     ],
   },
 });
