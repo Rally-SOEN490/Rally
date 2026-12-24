@@ -60,8 +60,31 @@ model User {
   organizedTournaments  Tournament[]
   teamMemberships       TeamMember[]
   joinRequests          TeamJoinRequest[]
+  notifications         Notification[]
 
   @@map("users")
+}
+
+// Something one person should hear about (RALLY-311), such as a join request
+// for their team. Saved once per person, in the same transaction as the change
+// it is about. The Notifications tab reads these, and push (and later email)
+// will be sent from them. See docs/architecture/notifications.md.
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  // One of the types in src/modules/notifications/catalog.ts.
+  type      String
+  // What the type's text and link need: ids, names and counts, nothing private.
+  data      Json
+  // Kept to the millisecond, so the time in a page cursor matches it exactly.
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  // Null while unread.
+  readAt    DateTime? @map("read_at") @db.Timestamptz
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // One person's notifications, newest first.
+  @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("notifications")
 }
 
 enum OrganizerApplicationStatus {
