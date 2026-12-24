@@ -6,6 +6,7 @@
 
 import type { Prisma } from "../../generated/prisma/client.ts";
 import type { AccountRole } from "../../permissions.ts";
+import type { Notify } from "../notifications/notify.ts";
 import {
   formatName,
   formats,
@@ -35,12 +36,19 @@ export type Teams = {
   findTeamOf: (tournamentId: string, userId: string) => Promise<MyTeam | null>;
   // Every team in a tournament with its players, in sign-up order.
   listByTournament: (tournamentId: string) => Promise<ListedTeam[]>;
-  // Set or clear a team's manual payment status within a tournament.
+  // Set or clear a team's manual payment status within a tournament, inside
+  // the caller's transaction. `newlyPaid` is true only when it was unpaid until now.
   setPaidAt: (
     tournamentId: string,
     teamId: string,
     paidAt: Date | null,
-  ) => Promise<{ count: number; paidAt: Date | null }>;
+    transaction: Prisma.TransactionClient,
+  ) => Promise<{ count: number; paidAt: Date | null; newlyPaid: boolean }>;
+  // A team's name and its captains' user ids, to notify them. Null if it doesn't exist.
+  findCaptains: (
+    teamId: string,
+    transaction: Prisma.TransactionClient,
+  ) => Promise<{ name: string; captainIds: string[] } | null>;
   // A player's waiting and declined join requests in a tournament, newest first.
   listRequestsOf: (tournamentId: string, userId: string) => Promise<MyJoinRequest[]>;
   // The teams a player is waiting to hear back from in a tournament.
@@ -102,6 +110,8 @@ export type Deps = {
   accounts: Accounts;
   teams: Teams;
   gameSetup: GameSetup;
+  // Saves notifications in the caller's transaction (RALLY-311).
+  notify: Notify;
   now: () => Date;
 };
 

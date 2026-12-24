@@ -112,6 +112,8 @@ const listTeams = async (deps: Deps, firebaseUid: string, tournamentId: string) 
   });
 };
 
+// The organizer marks a team paid or unpaid. When it becomes paid, its captain
+// is notified in the same transaction, unless the organizer captains it.
 const setTeamPaid = async (
   deps: Deps,
   firebaseUid: string,
@@ -119,12 +121,28 @@ const setTeamPaid = async (
   teamId: string,
   paid: boolean,
 ) => {
-  const { tournament, isOrganizer } = await findVisible(deps, firebaseUid, tournamentId);
+  const { account, tournament, isOrganizer } = await findVisible(deps, firebaseUid, tournamentId);
   if (!isOrganizer)
     throw httpError(403, "Only this tournament's organizer can change payment status.");
   const paidAt = paid ? deps.now() : null;
-  const result = await deps.teams.setPaidAt(tournament.id, teamId, paidAt);
-  if (result.count === 0) throw httpError(404, "Team not found.");
+  const result = await deps.tournaments.inTransaction(async (transaction) => {
+    const changed = await deps.teams.setPaidAt(tournament.id, teamId, paidAt, transaction);
+    if (changed.count === 0) throw httpError(404, "Team not found.");
+    const team = changed.newlyPaid ? await deps.teams.findCaptains(teamId, transaction) : null;
+    if (team)
+      await deps.notify(
+        transaction,
+        { to: team.captainIds, from: account!.id },
+        "team-marked-paid",
+        {
+          tournamentId: tournament.id,
+          tournamentName: tournament.name,
+          teamId,
+          teamName: team.name,
+        },
+      );
+    return changed;
+  });
   return { paid: result.paidAt !== null, paidAt: result.paidAt?.toISOString() ?? null };
 };
 
@@ -221,6 +239,7 @@ export const createTournamentService = (dependencies: {
   accounts: Accounts;
   teams: Teams;
   gameSetup: GameSetup;
+  notify: Deps["notify"];
   now?: () => Date;
 }) => {
   const deps: Deps = { ...dependencies, now: dependencies.now ?? (() => new Date()) };

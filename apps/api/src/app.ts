@@ -98,6 +98,7 @@ const registerTournamentModules = async (
     teams: createTeamLookup(db),
     gameSetup: createGameSetupProgress(db, divisionTeams),
     findRole: users.findRoleByFirebaseUid,
+    notify,
     prefix: "/tournaments",
   });
   // Teams live in their own module, under the same /tournaments addresses.

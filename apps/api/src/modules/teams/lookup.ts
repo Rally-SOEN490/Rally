@@ -6,8 +6,9 @@ import { createJoinRequestRepository } from "./join-request-repository.ts";
 import { createTeamRepository } from "./repository.ts";
 
 // What the teams module offers other modules: how many teams each division has,
-// which team a player is on, every team with its players, and a player's join
-// requests. app.ts passes it to the tournaments module.
+// which team a player is on, every team with its players, a team's paid status
+// and captains, and a player's join requests. app.ts passes it to the
+// tournaments module.
 export const createTeamLookup = (db: Database) => {
   const teams = createTeamRepository(db);
   const joinRequests = createJoinRequestRepository(db);
@@ -16,6 +17,7 @@ export const createTeamLookup = (db: Database) => {
     findTeamOf: teams.findTeamOf,
     listByTournament: teams.listByTournament,
     setPaidAt: teams.setPaidAt,
+    findCaptains: teams.findCaptains,
     listRequestsOf: joinRequests.listRequestsOf,
     pendingTeamIdsOf: joinRequests.pendingTeamIdsOf,
   };

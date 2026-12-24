@@ -33,23 +33,30 @@ const listByTournament = async (db: Database, tournamentId: string) => {
   }));
 };
 
+// Sets or clears a team's paid time, inside the caller's transaction. Marking
+// an already-paid team again keeps its first time. `count` is 0 when the team
+// isn't in the tournament, and `newlyPaid` is true only when it was unpaid
+// until now, so two organizers marking it at once don't both count as the change.
 const setPaidAt = async (
-  db: Database,
   tournamentId: string,
   teamId: string,
   paidAt: Date | null,
+  transaction: Transaction,
 ) => {
-  const updated = await db.team.updateMany({
+  const updated = await transaction.team.updateMany({
     where: { id: teamId, tournamentId, ...(paidAt ? { paidAt: null } : {}) },
     data: { paidAt },
   });
-  if (updated.count > 0 || paidAt === null) return { count: updated.count, paidAt };
+  if (paidAt === null) return { count: updated.count, paidAt, newlyPaid: false };
+  if (updated.count > 0) return { count: updated.count, paidAt, newlyPaid: true };
 
-  const team = await db.team.findFirst({
+  const team = await transaction.team.findFirst({
     where: { id: teamId, tournamentId },
     select: { paidAt: true },
   });
-  return team ? { count: 1, paidAt: team.paidAt } : { count: 0, paidAt: null };
+  return team
+    ? { count: 1, paidAt: team.paidAt, newlyPaid: false }
+    : { count: 0, paidAt: null, newlyPaid: false };
 };
 
 // A team's name and the user ids of its captain (and co-captains, once #66
@@ -112,9 +119,7 @@ export const createTeamRepository = (db: Database) => ({
 
   listByTournament: (tournamentId: string) => listByTournament(db, tournamentId),
 
-  // Keep the original timestamp when an organizer marks an already-paid team again.
-  setPaidAt: (tournamentId: string, teamId: string, paidAt: Date | null) =>
-    setPaidAt(db, tournamentId, teamId, paidAt),
+  setPaidAt,
   findCaptains,
 
   // The teams of some divisions, in the order they signed up: only their id,
