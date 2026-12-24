@@ -58,7 +58,6 @@ List every substantive feature, as defined in [rubric §1](docs/course/soen-490/
 | Game set up: pools and playoffs  | RALLY-79 (#101), RALLY-81 (#103), pull request not opened yet                                                              | 50% or more AI-generated |
 | Opt-in email printing            | RALLY-228 (#314), RALLY-309 (#463), PR [#465](https://github.com/Rally-SOEN490/Rally/pull/465)                             | 50% or more AI-generated |
 | Schedule generation             | RALLY-83 (#105), RALLY-301 (#458), PR [#462](https://github.com/Rally-SOEN490/Rally/pull/462)                              | 50% or more AI-generated |
-| Saving notifications in the API | RALLY-311 (#478), pull request not opened yet                                                                              | 50% or more AI-generated |
 
 ## Feature descriptions
 
