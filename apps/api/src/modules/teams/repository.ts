@@ -52,6 +52,16 @@ const setPaidAt = async (
   return team ? { count: 1, paidAt: team.paidAt } : { count: 0, paidAt: null };
 };
 
+// A team's name and the user ids of its captain (and co-captains, once #66
+// adds them), to notify them. Null if the team doesn't exist.
+const findCaptains = async (teamId: string, transaction: Transaction) => {
+  const team = await transaction.team.findUnique({
+    where: { id: teamId },
+    select: { name: true, members: { where: { isCaptain: true }, select: { userId: true } } },
+  });
+  return team && { name: team.name, captainIds: team.members.map(({ userId }) => userId) };
+};
+
 // The only place that reads and writes the teams and team_members tables.
 // Functions that take a transaction run inside the caller's.
 export const createTeamRepository = (db: Database) => ({
@@ -105,6 +115,7 @@ export const createTeamRepository = (db: Database) => ({
   // Keep the original timestamp when an organizer marks an already-paid team again.
   setPaidAt: (tournamentId: string, teamId: string, paidAt: Date | null) =>
     setPaidAt(db, tournamentId, teamId, paidAt),
+  findCaptains,
 
   // The teams of some divisions, in the order they signed up: only their id,
   // name and division (Game set up, RALLY-79).
