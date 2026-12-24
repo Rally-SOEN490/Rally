@@ -1,16 +1,13 @@
 // Copyright (c) 2026 Rally. All rights reserved.
 // AI contribution: 50% or more AI-generated
 
-// The one list of notification types (RALLY-311). Each type has its settings
-// category (or is always on), its text and the screen it opens. Adding a
-// notification is one entry here and one notify() call in the code that does
-// the action. See docs/architecture/notifications.md.
+// Every notification type, with its settings category, text and the screen it
+// opens. See docs/architecture/notifications.md.
 //
-// The text is built when a notification is read, not when it is saved, so a
-// change to the wording, or another language later, applies to old ones too.
+// The text is built when a notification is read, so a wording change applies
+// to old notifications too.
 
-// The settings categories of RALLY-126 (#148). Each type is in one, or is
-// always on (null): no switch turns those off.
+// A type with category null is always on: no setting turns it off.
 export const notificationCategories = [
   "teams",
   "registration",
@@ -24,7 +21,7 @@ export const notificationCategories = [
 ] as const;
 export type NotificationCategory = (typeof notificationCategories)[number];
 
-// Where tapping a notification goes, with the ids that screen needs.
+// The screen tapping a notification opens.
 export type NotificationTarget =
   | { screen: "events" }
   | { screen: "organizer-application" }
@@ -35,8 +32,8 @@ export type NotificationTarget =
 type TournamentData = { tournamentId: string; tournamentName: string };
 type TeamData = TournamentData & { teamId: string; teamName: string };
 
-// What each type saves: ids, names and counts only. Never an email address,
-// a birth date or anything else private.
+// What each type saves. Never anything private, such as an email address or a
+// birth date.
 export type NotificationData = {
   "organizer-application-approved": Record<string, never>;
   "organizer-application-declined": Record<string, never>;
@@ -139,11 +136,10 @@ export const notificationTypes = Object.keys(notificationCatalog) as Notificatio
 const isNotificationType = (type: string): type is NotificationType =>
   Object.hasOwn(notificationCatalog, type);
 
-// The text and screen of a saved notification. Null for a type that is no
-// longer in the list, so an old row can't break the Notifications tab.
+// Null for a type no longer in the catalog.
 export const describeNotification = (type: string, data: unknown) => {
   if (!isNotificationType(type)) return null;
-  // Saved by notify() with the data this type asks for.
+  // notify() saved the data this type expects.
   const entry = notificationCatalog[type] as Entry<NotificationType>;
   const fields = data as NotificationData[NotificationType];
   return {

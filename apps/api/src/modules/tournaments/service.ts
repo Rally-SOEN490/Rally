@@ -112,8 +112,7 @@ const listTeams = async (deps: Deps, firebaseUid: string, tournamentId: string) 
   });
 };
 
-// The organizer marks a team paid or unpaid. When it becomes paid, its captain
-// is notified in the same transaction, unless the organizer captains it.
+// When a team becomes paid, its captain is notified.
 const setTeamPaid = async (
   deps: Deps,
   firebaseUid: string,

@@ -33,10 +33,8 @@ const listByTournament = async (db: Database, tournamentId: string) => {
   }));
 };
 
-// Sets or clears a team's paid time, inside the caller's transaction. Marking
-// an already-paid team again keeps its first time. `count` is 0 when the team
-// isn't in the tournament, and `newlyPaid` is true only when it was unpaid
-// until now, so two organizers marking it at once don't both count as the change.
+// Marking an already-paid team again keeps its first time. `newlyPaid` is true
+// only when it was unpaid until now, so marking it twice at once notifies once.
 const setPaidAt = async (
   tournamentId: string,
   teamId: string,
@@ -59,8 +57,7 @@ const setPaidAt = async (
     : { count: 0, paidAt: null, newlyPaid: false };
 };
 
-// A team's name and the user ids of its captain (and co-captains, once #66
-// adds them), to notify them. Null if the team doesn't exist.
+// A team's name and its captains' user ids.
 const findCaptains = async (teamId: string, transaction: Transaction) => {
   const team = await transaction.team.findUnique({
     where: { id: teamId },

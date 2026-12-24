@@ -8,8 +8,7 @@ import { createNotificationRepository } from "../src/modules/notifications/repos
 import { authHeader, buildTestApp, testDb } from "./helpers.ts";
 import { createAccount } from "./tournament-helpers.ts";
 
-// The Notifications tab's endpoints (RALLY-311) and notify() itself. Which
-// actions notify whom is in notification-triggers.test.ts.
+// The notification endpoints and notify().
 
 const app = await buildTestApp();
 const repository = createNotificationRepository(testDb);

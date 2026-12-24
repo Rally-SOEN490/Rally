@@ -27,8 +27,6 @@ const findAccount = async (deps: Deps, firebaseUid: string) => {
 const findAccountId = async (deps: Deps, firebaseUid: string) =>
   (await findAccount(deps, firebaseUid)).id;
 
-// The user ids of a team's captain (and co-captains, once #66 adds them), to
-// notify them.
 export const captainIdsOf = async (deps: Deps, teamId: string, transaction: Transaction) =>
   (await deps.teams.findCaptains(teamId, transaction))?.captainIds ?? [];
 
@@ -152,8 +150,8 @@ export const setOpen = async (
 
 // Asks to join a team (RALLY-38). Locks the tournament like a sign-up does, so
 // the checks can't go stale before the request is saved, and a double tap
-// can't create two waiting requests. The captain is notified without the
-// message, which can be private and would show on a locked phone.
+// can't create two waiting requests. The captain's notification leaves out the
+// message, which can be private.
 export const askToJoin = async (
   deps: Deps,
   firebaseUid: string,
@@ -225,8 +223,7 @@ const accept = async (
 
 // The captain accepts or declines a waiting request. Still allowed after
 // sign-ups close, so requests sent in time get an answer. Locks the
-// tournament, so two captains can't both accept the same player. The player
-// is told the answer in the same transaction.
+// tournament, so two captains can't both accept the same player.
 export const answerRequest = async (
   deps: Deps,
   firebaseUid: string,

@@ -5,12 +5,9 @@ import type { Prisma } from "../../generated/prisma/client.ts";
 import type { NotificationData, NotificationType } from "./catalog.ts";
 import type { NotificationRepository } from "./repository.ts";
 
-// What other modules call to notify people. app.ts passes it in. Call it inside
-// the transaction of the change it is about, so the notification is saved only
-// if the change is:
-//   await notify(transaction, { to: [captainId], from: playerId }, "join-request-received", data);
-// `to` are user ids. `from` is whoever did the action, if they have an account:
-// nobody is notified about something they did themselves.
+// Call it inside the transaction of the change, so the notification is saved
+// only if the change is. `to` are user ids. `from` is whoever did the action:
+// they are never notified about it.
 export type Notify = <T extends NotificationType>(
   transaction: Prisma.TransactionClient,
   people: { to: string[]; from?: string },

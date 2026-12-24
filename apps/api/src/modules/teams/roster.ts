@@ -22,7 +22,7 @@ const findAccount = async (deps: Deps, firebaseUid: string) => {
 
 // Locks the tournament like a sign-up does, so a roster change can't race a
 // join request being accepted, and checks the team is in it and the roster
-// isn't locked yet. Returns the names notifications need.
+// isn't locked yet.
 const lockRoster = async (
   deps: Deps,
   tournamentId: string,
@@ -40,8 +40,8 @@ const lockRoster = async (
 // A player leaves a team they are on, until the tournament starts. A captain
 // hands the team to the player who joined it next. The last player can't
 // leave: the team would be left with nobody but would keep its spot (and any
-// payment), so they withdraw the team instead (issue #78). The captain is
-// notified, which is the new captain when the captain leaves.
+// payment), so they withdraw the team instead (issue #78). When the captain
+// leaves, the new captain is notified.
 export const leaveTeam = async (
   deps: Deps,
   firebaseUid: string,
@@ -71,7 +71,7 @@ export const leaveTeam = async (
 };
 
 // The captain removes another player from the team, until the tournament
-// starts, and the player is notified. Answers with the updated team page.
+// starts. Answers with the updated team page.
 export const removePlayer = async (
   deps: Deps,
   firebaseUid: string,

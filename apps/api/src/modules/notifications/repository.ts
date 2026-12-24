@@ -6,15 +6,13 @@ import type { Prisma } from "../../generated/prisma/client.ts";
 
 type Transaction = Prisma.TransactionClient;
 
-// Where a page starts: just after the notification with this time and id.
+// A page starts just after the notification with this time and id.
 export type PageStart = { createdAt: Date; id: string };
 
 const listed = { id: true, type: true, data: true, createdAt: true, readAt: true } as const;
 
-// The only place that reads and writes the notifications table. Reads take the
-// types still in the catalog, so the list and the unread count always agree.
+// The only place that reads and writes the notifications table.
 export const createNotificationRepository = (db: Database) => ({
-  // Saves one notification per person, inside the caller's transaction.
   saveMany: async (
     userIds: string[],
     notification: { type: string; data: Prisma.InputJsonObject; createdAt: Date },
@@ -26,7 +24,6 @@ export const createNotificationRepository = (db: Database) => ({
     });
   },
 
-  // Up to `take` of a person's notifications, newest first, after `after`.
   // Two saved in the same millisecond are ordered by id, so no page skips one.
   listPage: (
     userId: string,
@@ -52,18 +49,15 @@ export const createNotificationRepository = (db: Database) => ({
   countUnread: (userId: string, types: string[]) =>
     db.notification.count({ where: { userId, type: { in: types }, readAt: null } }),
 
-  // Whether this notification exists and is the person's.
   isTheirs: async (userId: string, id: string) =>
     !!(await db.notification.findFirst({ where: { id, userId }, select: { id: true } })),
 
-  // Marks one of the person's notifications read, keeping the first read time.
   markRead: (userId: string, id: string, now: Date) =>
     db.notification.updateMany({ where: { id, userId, readAt: null }, data: { readAt: now } }),
 
   markAllRead: (userId: string, now: Date) =>
     db.notification.updateMany({ where: { userId, readAt: null }, data: { readAt: now } }),
 
-  // Returns how many rows went: 0 means it isn't the person's, or is already gone.
   remove: (userId: string, id: string) => db.notification.deleteMany({ where: { id, userId } }),
 });
 

@@ -36,15 +36,15 @@ export type Teams = {
   findTeamOf: (tournamentId: string, userId: string) => Promise<MyTeam | null>;
   // Every team in a tournament with its players, in sign-up order.
   listByTournament: (tournamentId: string) => Promise<ListedTeam[]>;
-  // Set or clear a team's manual payment status within a tournament, inside
-  // the caller's transaction. `newlyPaid` is true only when it was unpaid until now.
+  // Set or clear a team's manual payment status within a tournament.
+  // `newlyPaid` is true only when it was unpaid until now.
   setPaidAt: (
     tournamentId: string,
     teamId: string,
     paidAt: Date | null,
     transaction: Prisma.TransactionClient,
   ) => Promise<{ count: number; paidAt: Date | null; newlyPaid: boolean }>;
-  // A team's name and its captains' user ids, to notify them. Null if it doesn't exist.
+  // A team's name and its captains' user ids.
   findCaptains: (
     teamId: string,
     transaction: Prisma.TransactionClient,
@@ -110,7 +110,6 @@ export type Deps = {
   accounts: Accounts;
   teams: Teams;
   gameSetup: GameSetup;
-  // Saves notifications in the caller's transaction (RALLY-311).
   notify: Notify;
   now: () => Date;
 };

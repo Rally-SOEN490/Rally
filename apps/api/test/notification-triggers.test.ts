@@ -13,9 +13,7 @@ import {
   womenA,
 } from "./tournament-helpers.ts";
 
-// The 9 actions that notify someone (RALLY-311): who gets what, and that
-// nothing is saved when the action fails. The endpoints that read them are
-// tested in notifications.test.ts.
+// Who each action notifies, and that a refused action notifies nobody.
 
 const app = await buildApp({
   db: testDb,

@@ -166,8 +166,7 @@ export const buildApp = async ({
     prefix: "/users",
   });
   const users = createUserRepository(db);
-  // Modules save notifications with this, inside their own transactions
-  // (RALLY-311). The notifications routes read them back for the person.
+  // Modules call notify() inside their own transactions.
   const notify = createNotify(createNotificationRepository(db));
   await app.register(notificationRoutes, {
     db,

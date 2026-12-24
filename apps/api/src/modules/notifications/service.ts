@@ -15,12 +15,11 @@ export type Accounts = {
   findAccount: (firebaseUid: string) => Promise<{ id: string } | null>;
 };
 
-// One notification as the Notifications tab gets it. The saved data stays on
-// the server: the app gets the finished text and where tapping it goes.
+// The saved data stays on the server: the app gets the finished text.
 export type NotificationResponse = {
   id: string;
   type: NotificationType;
-  // The settings category, or null when no switch turns it off.
+  // Null when always on.
   category: NotificationCategory | null;
   title: string;
   body: string;
@@ -42,8 +41,7 @@ const notFound = () => httpError(404, "Notification not found.");
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// The cursor for the next page: the last notification's time and id. The app
-// sends it back as it is; it isn't meant to be read.
+// The last notification's time and id. The app sends it back unread.
 const toCursor = ({ createdAt, id }: PageStart) =>
   Buffer.from(`${createdAt.getTime()}_${id}`).toString("base64url");
 
@@ -76,8 +74,6 @@ const unread = async (deps: Deps, userId: string) => ({
   unreadCount: await deps.notifications.countUnread(userId, notificationTypes),
 });
 
-// A page of the person's notifications, newest first, with the cursor for the
-// next page (null on the last one) and how many are unread in all.
 const list = async (
   deps: Deps,
   firebaseUid: string,
@@ -98,8 +94,8 @@ const list = async (
   };
 };
 
-// Marking a notification read again changes nothing. Someone else's answers
-// 404, the same as one that doesn't exist, so ids can't be probed.
+// Someone else's notification answers 404, like a missing one, so ids can't be
+// probed.
 const markRead = async (deps: Deps, firebaseUid: string, id: string) => {
   const userId = await findAccountId(deps, firebaseUid);
   const changed = await deps.notifications.markRead(userId, id, deps.now());
@@ -113,7 +109,6 @@ const markAllRead = async (deps: Deps, firebaseUid: string) => {
   return unread(deps, userId);
 };
 
-// Removes a notification from the person's list for good (the archive button).
 const remove = async (deps: Deps, firebaseUid: string, id: string) => {
   const userId = await findAccountId(deps, firebaseUid);
   const removed = await deps.notifications.remove(userId, id);

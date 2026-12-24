@@ -18,8 +18,7 @@ import { leaveTeam, removePlayer } from "./roster.ts";
 
 type PlayerIds = { tournamentId: string; teamId: string; playerId: string };
 
-// What this module needs from the users module, passed in by app.ts. The
-// display name goes in notifications ("Maya wants to join your team").
+// What this module needs from the users module, passed in by app.ts.
 export type Accounts = {
   findAccount: (firebaseUid: string) => Promise<{ id: string; displayName: string } | null>;
 };
@@ -33,7 +32,6 @@ export type Tournaments = {
     now: Date,
     transaction: Transaction,
   ) => Promise<{
-    // Its name and organizer, for notifications.
     name: string;
     organizerId: string;
     signUps: SignUps;
@@ -61,7 +59,6 @@ export type Deps = {
   joinRequests: JoinRequestRepository;
   accounts: Accounts;
   tournaments: Tournaments;
-  // Saves notifications in the caller's transaction (RALLY-311).
   notify: Notify;
   now: () => Date;
 };
@@ -95,7 +92,6 @@ const checkSignUp = async (
   return { division, teamCount };
 };
 
-// Tells the organizer a team signed up, unless they signed it up themselves.
 // `teamCount` is how many teams the division had before this one.
 const notifyOrganizer = (
   deps: Deps,

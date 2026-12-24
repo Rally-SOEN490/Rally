@@ -31,9 +31,7 @@ const idSchema = {
 type ListQuery = { Querystring: { cursor?: string; limit?: number } };
 type IdParams = { Params: { id: string } };
 
-// The logged-in person's notifications (RALLY-311), for the Notifications tab.
-// Every request only ever reads or changes the caller's own. Other modules save
-// notifications with notify() (see notify.ts), not through these routes.
+// The logged-in person's own notifications, for the Notifications tab.
 export const notificationRoutes: FastifyPluginAsync<{
   db: Database;
   verifyIdToken: VerifyIdToken;
@@ -46,15 +44,13 @@ export const notificationRoutes: FastifyPluginAsync<{
 
   app.addHook("preHandler", requireUser(verifyIdToken));
 
-  // A page of notifications, newest first: `?limit=20`, then `&cursor=<nextCursor>`.
   app.get<ListQuery>("/", { schema: listSchema }, (request) =>
     notifications.list(request.firebaseUid, request.query),
   );
 
-  // For the badge on the Notifications tab.
   app.get("/unread-count", (request) => notifications.unreadCount(request.firebaseUid));
 
-  // These answer with the new unread count, so the badge can update at once.
+  // These return the new unread count, for the tab's badge.
   app.post("/read-all", (request) => notifications.markAllRead(request.firebaseUid));
 
   app.post<IdParams>("/:id/read", { schema: idSchema }, (request) =>

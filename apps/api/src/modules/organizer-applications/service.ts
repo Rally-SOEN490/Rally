@@ -43,7 +43,6 @@ type Dependencies = {
   applications: OrganizerApplicationRepository;
   applicants: Applicants;
   enqueueEmails: (emails: NewEmail[], transaction: Prisma.TransactionClient) => Promise<void>;
-  // Tells the applicant the decision (RALLY-311), in the decision's transaction.
   notify: Notify;
   // False when no email could go out: new applications are refused, so a review
   // link is never created that nobody can receive.
@@ -158,9 +157,8 @@ const apply = async (
 };
 
 // The first decision wins. Approving makes the applicant an organizer in the
-// same transaction, so the application and the role never disagree. The
-// applicant is notified in that transaction too. Reviewers have no Rally
-// account, so there is no `from`.
+// same transaction, so the application and the role never disagree. Reviewers
+// have no Rally account, so notify() gets no `from`.
 const decide = async (
   deps: Deps,
   token: string,
