@@ -17,6 +17,7 @@ import { healthRoutes } from "./health.ts";
 import { syncBadgeCatalog } from "./modules/badges/repository.ts";
 import { createGameSetupProgress, createScheduleSetupLookup } from "./modules/game-setup/lookup.ts";
 import { gameSetupRoutes } from "./modules/game-setup/routes.ts";
+import { notificationRoutes } from "./modules/notifications/routes.ts";
 import { organizerApplicationRoutes } from "./modules/organizer-applications/routes.ts";
 import { scheduleRoutes } from "./modules/scheduling/routes.ts";
 import {
@@ -158,6 +159,12 @@ export const buildApp = async ({
     prefix: "/users",
   });
   const users = createUserRepository(db);
+  await app.register(notificationRoutes, {
+    db,
+    verifyIdToken,
+    accounts: { findAccount: users.findAccount },
+    prefix: "/notifications",
+  });
   await app.register(organizerApplicationRoutes, {
     db,
     verifyIdToken,
