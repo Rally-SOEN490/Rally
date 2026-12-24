@@ -17,6 +17,8 @@ import { healthRoutes } from "./health.ts";
 import { syncBadgeCatalog } from "./modules/badges/repository.ts";
 import { createGameSetupProgress, createScheduleSetupLookup } from "./modules/game-setup/lookup.ts";
 import { gameSetupRoutes } from "./modules/game-setup/routes.ts";
+import { createNotify } from "./modules/notifications/notify.ts";
+import { createNotificationRepository } from "./modules/notifications/repository.ts";
 import { notificationRoutes } from "./modules/notifications/routes.ts";
 import { organizerApplicationRoutes } from "./modules/organizer-applications/routes.ts";
 import { scheduleRoutes } from "./modules/scheduling/routes.ts";
@@ -159,6 +161,9 @@ export const buildApp = async ({
     prefix: "/users",
   });
   const users = createUserRepository(db);
+  // Modules save notifications with this, inside their own transactions
+  // (RALLY-311). The notifications routes read them back for the person.
+  const notify = createNotify(createNotificationRepository(db));
   await app.register(notificationRoutes, {
     db,
     verifyIdToken,
@@ -172,6 +177,7 @@ export const buildApp = async ({
       findApplicant: users.findAccount,
       promoteToOrganizer: users.promoteToOrganizer,
     },
+    notify,
     ...organizerApplications,
     prefix: "/organizer-applications",
   });
