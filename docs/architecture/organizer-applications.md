@@ -11,7 +11,7 @@ This replaces the admin review list described in #157. The acceptance criteria o
 3. **A reviewer decides.** The review link opens a web page with Approve and Deny. Both ask for confirmation. Deny takes an optional reason (up to 500 characters). The reviewer doesn't log in: holding the link is the permission.
 4. **The first decision wins.** Anyone who opens the link afterwards sees the result and can't change it.
 5. **Approving makes the player an organizer**, in the same transaction as the decision. An admin who applied stays an admin.
-6. **The player sees the answer in Settings.** There is no email to the applicant for now. After an approval, closing the sheet reloads their account, so organizer tools appear without restarting the app.
+6. **The player sees the answer in Settings, and gets a notification.** The decision saves an always-on notification for the applicant in the same transaction (RALLY-311, see [notifications](notifications.md)). There is no email to the applicant for now. After an approval, closing the sheet reloads their account, so organizer tools appear without restarting the app.
 
 When the server can't send or print emails (see [Email delivery](#email-delivery-outbox)), it doesn't take applications, and the sheet says requests are paused instead of showing the form.
 

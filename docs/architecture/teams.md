@@ -178,7 +178,21 @@ Both lock the tournament like a sign-up, so they can't race a join request being
 | The captain removing themselves        | 409 "You can't remove yourself. Leave the team instead."                                                         |
 | Removing someone who isn't on the team | 404 "This player isn't on the team."                                                                             |
 
-The team page sends `rostersLocked`. In the app, its players see **Leave team** at the bottom of the team page (the only player, and everyone once the roster locks, see why not instead), and the captain sees **Remove** beside each other player. Both ask first with the app's confirmation dialog; leaving goes back to the tournament page. Once sign-ups have closed, the dialogs warn that it's for good: the player can't sign up or join another team in that tournament again. The Figma has no screens for these, so they follow the team page and the dialogs used elsewhere in the app. Telling the player they were removed is the notifications story (RALLY-121 #143).
+The team page sends `rostersLocked`. In the app, its players see **Leave team** at the bottom of the team page (the only player, and everyone once the roster locks, see why not instead), and the captain sees **Remove** beside each other player. Both ask first with the app's confirmation dialog; leaving goes back to the tournament page. Once sign-ups have closed, the dialogs warn that it's for good: the player can't sign up or join another team in that tournament again. The Figma has no screens for these, so they follow the team page and the dialogs used elsewhere in the app. The removed player and the captain are notified (see below).
+
+## Notifications (RALLY-311)
+
+The teams module saves these with `notify()`, in the same transaction as the change, so a refused or failed change notifies nobody. See [notifications](notifications.md).
+
+| Change                          | Who is notified                                         |
+| ------------------------------- | ------------------------------------------------------- |
+| A team signs up                 | The tournament's organizer, unless they signed it up    |
+| A player asks to join           | The team's captain, without the player's message        |
+| The captain accepts or declines | The player who asked                                    |
+| The captain removes a player    | The removed player                                      |
+| A player leaves                 | The captain, who is the new captain if the captain left |
+
+To build the text, `lockForSignUp` now also returns the tournament's name and organizer, and the teams module's `findAccount` returns the display name. When the organizer marks a team paid, the tournaments module notifies its captain through the teams lookup's `setPaidAt` and `findCaptains`.
 
 ## App
 
