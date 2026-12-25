@@ -17,6 +17,9 @@ import { healthRoutes } from "./health.ts";
 import { syncBadgeCatalog } from "./modules/badges/repository.ts";
 import { createGameSetupProgress, createScheduleSetupLookup } from "./modules/game-setup/lookup.ts";
 import { gameSetupRoutes } from "./modules/game-setup/routes.ts";
+import { createNotify, type Notify } from "./modules/notifications/notify.ts";
+import { createNotificationRepository } from "./modules/notifications/repository.ts";
+import { notificationRoutes } from "./modules/notifications/routes.ts";
 import { organizerApplicationRoutes } from "./modules/organizer-applications/routes.ts";
 import { scheduleRoutes } from "./modules/scheduling/routes.ts";
 import {
@@ -74,15 +77,18 @@ const sendError = (
   return reply.code(500).send({ message: "Something went wrong on our side. Please try again." });
 };
 
+type SharedDependencies = {
+  db: Database;
+  verifyIdToken: VerifyIdToken;
+  users: ReturnType<typeof createUserRepository>;
+  notify: Notify;
+};
+
 // Tournaments, their teams, Game set up and schedule, all under /tournaments. The
 // modules talk to each other only through the small interfaces passed in here.
 const registerTournamentModules = async (
   app: FastifyInstance,
-  {
-    db,
-    verifyIdToken,
-    users,
-  }: { db: Database; verifyIdToken: VerifyIdToken; users: ReturnType<typeof createUserRepository> },
+  { db, verifyIdToken, users, notify }: SharedDependencies,
 ) => {
   const divisionTeams = createDivisionTeamLookup(db);
   await app.register(tournamentRoutes, {
@@ -92,6 +98,7 @@ const registerTournamentModules = async (
     teams: createTeamLookup(db),
     gameSetup: createGameSetupProgress(db, divisionTeams),
     findRole: users.findRoleByFirebaseUid,
+    notify,
     prefix: "/tournaments",
   });
   // Teams live in their own module, under the same /tournaments addresses.
@@ -100,6 +107,7 @@ const registerTournamentModules = async (
     verifyIdToken,
     accounts: { findAccount: users.findAccount },
     tournaments: createSignUpLookup(db),
+    notify,
     prefix: "/tournaments",
   });
   // A division's pools and playoffs (RALLY-79, RALLY-81), also under /tournaments.
@@ -158,6 +166,14 @@ export const buildApp = async ({
     prefix: "/users",
   });
   const users = createUserRepository(db);
+  // Modules call notify() inside their own transactions.
+  const notify = createNotify(createNotificationRepository(db));
+  await app.register(notificationRoutes, {
+    db,
+    verifyIdToken,
+    accounts: { findAccount: users.findAccount },
+    prefix: "/notifications",
+  });
   await app.register(organizerApplicationRoutes, {
     db,
     verifyIdToken,
@@ -165,9 +181,10 @@ export const buildApp = async ({
       findApplicant: users.findAccount,
       promoteToOrganizer: users.promoteToOrganizer,
     },
+    notify,
     ...organizerApplications,
     prefix: "/organizer-applications",
   });
-  await registerTournamentModules(app, { db, verifyIdToken, users });
+  await registerTournamentModules(app, { db, verifyIdToken, users, notify });
   return app;
 };

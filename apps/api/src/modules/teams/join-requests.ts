@@ -2,6 +2,7 @@
 // AI contribution: 50% or more AI-generated
 
 import { httpError } from "./errors.ts";
+import type { Transaction } from "./repository.ts";
 import type { Deps, SignUps } from "./service.ts";
 
 // The team page (RALLY-46) and join requests (RALLY-38).
@@ -17,11 +18,17 @@ const noAccount = () => httpError(404, "No Rally account found.");
 const tournamentNotFound = () => httpError(404, "Tournament not found.");
 const teamNotFound = () => httpError(404, "Team not found.");
 
-const findAccountId = async (deps: Deps, firebaseUid: string) => {
+const findAccount = async (deps: Deps, firebaseUid: string) => {
   const account = await deps.accounts.findAccount(firebaseUid);
   if (!account) throw noAccount();
-  return account.id;
+  return account;
 };
+
+const findAccountId = async (deps: Deps, firebaseUid: string) =>
+  (await findAccount(deps, firebaseUid)).id;
+
+export const captainIdsOf = async (deps: Deps, teamId: string, transaction: Transaction) =>
+  (await deps.teams.findCaptains(teamId, transaction))?.captainIds ?? [];
 
 // Spaces around the message are removed; an empty message is no message.
 const tidyMessage = (message: string | undefined) => message?.trim() || null;
@@ -143,7 +150,8 @@ export const setOpen = async (
 
 // Asks to join a team (RALLY-38). Locks the tournament like a sign-up does, so
 // the checks can't go stale before the request is saved, and a double tap
-// can't create two waiting requests.
+// can't create two waiting requests. The captain's notification leaves out the
+// message, which can be private.
 export const askToJoin = async (
   deps: Deps,
   firebaseUid: string,
@@ -151,7 +159,8 @@ export const askToJoin = async (
   teamId: string,
   rawMessage: string | undefined,
 ) => {
-  const userId = await findAccountId(deps, firebaseUid);
+  const player = await findAccount(deps, firebaseUid);
+  const userId = player.id;
   const message = tidyMessage(rawMessage);
   return deps.teams.inTransaction(async (transaction) => {
     const tournament = await deps.tournaments.lockForSignUp(tournamentId, deps.now(), transaction);
@@ -165,7 +174,23 @@ export const askToJoin = async (
     if (!team.openToJoinRequests) throw httpError(409, "This team isn't taking join requests.");
     if (await deps.joinRequests.hasPendingRequest(teamId, userId, transaction))
       throw httpError(409, "You already asked to join this team.");
-    return deps.joinRequests.createRequest({ teamId, tournamentId, userId, message }, transaction);
+    const request = await deps.joinRequests.createRequest(
+      { teamId, tournamentId, userId, message },
+      transaction,
+    );
+    await deps.notify(
+      transaction,
+      { to: await captainIdsOf(deps, teamId, transaction), from: userId },
+      "join-request-received",
+      {
+        tournamentId,
+        tournamentName: tournament.name,
+        teamId,
+        teamName: team.name,
+        playerName: player.displayName,
+      },
+    );
+    return request;
   });
 };
 
@@ -174,37 +199,64 @@ const alreadyAnswered = (status: string) =>
     ? httpError(409, "This request was cancelled: the player is on another team now.")
     : httpError(409, "This request was already answered.");
 
+type WaitingRequest = { id: string; userId: string; user: { displayName: string } };
+
+// Adds the player to the team (teams have no player limit) and cancels their
+// other waiting requests in the tournament.
+const accept = async (
+  deps: Deps,
+  {
+    tournamentId,
+    teamId,
+    request,
+  }: { tournamentId: string; teamId: string; request: WaitingRequest },
+  transaction: Transaction,
+) => {
+  if (await deps.teams.isOnATeam(tournamentId, request.userId, transaction))
+    throw httpError(409, `${request.user.displayName} is already on a team in this tournament.`);
+  const now = deps.now();
+  await deps.joinRequests.addPlayer(teamId, tournamentId, request.userId, transaction);
+  const accepted = await deps.joinRequests.setStatus(request.id, "ACCEPTED", now, transaction);
+  await deps.joinRequests.cancelPendingOf(tournamentId, request.userId, now, transaction);
+  return accepted;
+};
+
 // The captain accepts or declines a waiting request. Still allowed after
-// sign-ups close, so requests sent in time get an answer. Accepting adds the
-// player (teams have no player limit) and cancels their other waiting
-// requests in the tournament. Locks the tournament, so two captains can't
-// both accept the same player.
+// sign-ups close, so requests sent in time get an answer. Locks the
+// tournament, so two captains can't both accept the same player.
 export const answerRequest = async (
   deps: Deps,
   firebaseUid: string,
   { tournamentId, teamId, requestId }: RequestIds,
   answer: Answer,
 ) => {
-  const userId = await findAccountId(deps, firebaseUid);
+  const captain = await findAccount(deps, firebaseUid);
   return deps.teams.inTransaction(async (transaction) => {
     const tournament = await deps.tournaments.lockForSignUp(tournamentId, deps.now(), transaction);
     if (!tournament) throw tournamentNotFound();
-    if (!(await deps.joinRequests.findTeamForRequest(tournamentId, teamId, transaction)))
-      throw teamNotFound();
-    const membership = await deps.joinRequests.findMembership(teamId, userId, transaction);
+    const team = await deps.joinRequests.findTeamForRequest(tournamentId, teamId, transaction);
+    if (!team) throw teamNotFound();
+    const membership = await deps.joinRequests.findMembership(teamId, captain.id, transaction);
     if (!membership?.isCaptain)
       throw httpError(403, "Only the team's captain can answer join requests.");
     const request = await deps.joinRequests.findRequest(teamId, requestId, transaction);
     if (!request) throw httpError(404, "Join request not found.");
     if (request.status !== "PENDING") throw alreadyAnswered(request.status);
-    const now = deps.now();
-    if (answer === "decline")
-      return deps.joinRequests.setStatus(request.id, "DECLINED", now, transaction);
-    if (await deps.teams.isOnATeam(tournamentId, request.userId, transaction))
-      throw httpError(409, `${request.user.displayName} is already on a team in this tournament.`);
-    await deps.joinRequests.addPlayer(teamId, tournamentId, request.userId, transaction);
-    const accepted = await deps.joinRequests.setStatus(request.id, "ACCEPTED", now, transaction);
-    await deps.joinRequests.cancelPendingOf(tournamentId, request.userId, now, transaction);
+    const people = { to: [request.userId], from: captain.id };
+    const about = { tournamentId, tournamentName: tournament.name, teamId, teamName: team.name };
+    if (answer === "decline") {
+      const declined = await deps.joinRequests.setStatus(
+        request.id,
+        "DECLINED",
+        deps.now(),
+        transaction,
+      );
+      await deps.notify(transaction, people, "join-request-declined", about);
+      return declined;
+    }
+    const accepted = await accept(deps, { tournamentId, teamId, request }, transaction);
+    const captainName = captain.displayName;
+    await deps.notify(transaction, people, "join-request-accepted", { ...about, captainName });
     return accepted;
   });
 };

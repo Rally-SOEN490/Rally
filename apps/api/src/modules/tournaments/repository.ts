@@ -57,6 +57,8 @@ const lockForSignUp = async (id: string, transaction: Transaction) => {
   return transaction.tournament.findUnique({
     where: { id },
     select: {
+      name: true,
+      organizerId: true,
       registrationOpensAt: true,
       registrationClosesAt: true,
       startsAt: true,

@@ -4,6 +4,7 @@
 import type { Prisma } from "../../generated/prisma/client.ts";
 import type { AccountRole } from "../../permissions.ts";
 import type { NewEmail } from "../email/outbox.ts";
+import type { Notify } from "../notifications/notify.ts";
 import type { OrganizerApplicationRepository } from "./repository.ts";
 import {
   createReviewToken,
@@ -42,6 +43,7 @@ type Dependencies = {
   applications: OrganizerApplicationRepository;
   applicants: Applicants;
   enqueueEmails: (emails: NewEmail[], transaction: Prisma.TransactionClient) => Promise<void>;
+  notify: Notify;
   // False when no email could go out: new applications are refused, so a review
   // link is never created that nobody can receive.
   open: boolean;
@@ -155,7 +157,8 @@ const apply = async (
 };
 
 // The first decision wins. Approving makes the applicant an organizer in the
-// same transaction, so the application and the role never disagree.
+// same transaction, so the application and the role never disagree. Reviewers
+// have no Rally account, so notify() gets no `from`.
 const decide = async (
   deps: Deps,
   token: string,
@@ -175,8 +178,11 @@ const decide = async (
       transaction,
     );
     if (changed.count === 0) return false;
-    if (decision === "approve")
+    const applicant = { to: [application.userId] };
+    if (decision === "approve") {
       await deps.applicants.promoteToOrganizer(application.userId, transaction);
+      await deps.notify(transaction, applicant, "organizer-application-approved", {});
+    } else await deps.notify(transaction, applicant, "organizer-application-declined", {});
     return true;
   });
 

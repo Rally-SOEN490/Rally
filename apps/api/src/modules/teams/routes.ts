@@ -4,6 +4,7 @@
 import type { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { requireUser, type VerifyIdToken } from "../../auth.ts";
 import type { Database } from "../../db.ts";
+import type { Notify } from "../notifications/notify.ts";
 import { createJoinRequestRepository } from "./join-request-repository.ts";
 import type { Answer } from "./join-requests.ts";
 import { createTeamRepository } from "./repository.ts";
@@ -112,12 +113,14 @@ export const teamRoutes: FastifyPluginAsync<{
   verifyIdToken: VerifyIdToken;
   accounts: Accounts;
   tournaments: Tournaments;
-}> = async (app, { db, verifyIdToken, accounts, tournaments }) => {
+  notify: Notify;
+}> = async (app, { db, verifyIdToken, accounts, tournaments, notify }) => {
   const teams = createTeamService({
     teams: createTeamRepository(db),
     joinRequests: createJoinRequestRepository(db),
     accounts,
     tournaments,
+    notify,
   });
 
   // Any logged-in account may sign up a team, the tournament's organizer included.

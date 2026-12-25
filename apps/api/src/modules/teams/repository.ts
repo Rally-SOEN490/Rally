@@ -33,23 +33,37 @@ const listByTournament = async (db: Database, tournamentId: string) => {
   }));
 };
 
+// Marking an already-paid team again keeps its first time. `newlyPaid` is true
+// only when it was unpaid until now, so marking it twice at once notifies once.
 const setPaidAt = async (
-  db: Database,
   tournamentId: string,
   teamId: string,
   paidAt: Date | null,
+  transaction: Transaction,
 ) => {
-  const updated = await db.team.updateMany({
+  const updated = await transaction.team.updateMany({
     where: { id: teamId, tournamentId, ...(paidAt ? { paidAt: null } : {}) },
     data: { paidAt },
   });
-  if (updated.count > 0 || paidAt === null) return { count: updated.count, paidAt };
+  if (paidAt === null) return { count: updated.count, paidAt, newlyPaid: false };
+  if (updated.count > 0) return { count: updated.count, paidAt, newlyPaid: true };
 
-  const team = await db.team.findFirst({
+  const team = await transaction.team.findFirst({
     where: { id: teamId, tournamentId },
     select: { paidAt: true },
   });
-  return team ? { count: 1, paidAt: team.paidAt } : { count: 0, paidAt: null };
+  return team
+    ? { count: 1, paidAt: team.paidAt, newlyPaid: false }
+    : { count: 0, paidAt: null, newlyPaid: false };
+};
+
+// A team's name and its captains' user ids.
+const findCaptains = async (teamId: string, transaction: Transaction) => {
+  const team = await transaction.team.findUnique({
+    where: { id: teamId },
+    select: { name: true, members: { where: { isCaptain: true }, select: { userId: true } } },
+  });
+  return team && { name: team.name, captainIds: team.members.map(({ userId }) => userId) };
 };
 
 // The only place that reads and writes the teams and team_members tables.
@@ -102,9 +116,8 @@ export const createTeamRepository = (db: Database) => ({
 
   listByTournament: (tournamentId: string) => listByTournament(db, tournamentId),
 
-  // Keep the original timestamp when an organizer marks an already-paid team again.
-  setPaidAt: (tournamentId: string, teamId: string, paidAt: Date | null) =>
-    setPaidAt(db, tournamentId, teamId, paidAt),
+  setPaidAt,
+  findCaptains,
 
   // The teams of some divisions, in the order they signed up: only their id,
   // name and division (Game set up, RALLY-79).
