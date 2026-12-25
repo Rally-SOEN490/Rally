@@ -11,6 +11,47 @@ export type PageStart = { createdAt: Date; id: string };
 
 const listed = { id: true, type: true, data: true, createdAt: true, readAt: true } as const;
 
+const unreadOf = (userId: string, types: string[]) => ({
+  userId,
+  type: { in: types },
+  readAt: null,
+});
+
+// Two saved in the same millisecond are ordered by id, so no page skips one.
+// The page and the unread count are read from one snapshot, so they always agree.
+// This needs a transaction with a callback: with the Postgres adapter, Prisma
+// ignores the isolation level of a transaction given a list of queries.
+const listPage = (
+  db: Database,
+  userId: string,
+  types: string[],
+  { after, take }: { after: PageStart | null; take: number },
+) =>
+  db.$transaction(
+    async (transaction) => {
+      const rows = await transaction.notification.findMany({
+        where: {
+          userId,
+          type: { in: types },
+          ...(after && {
+            OR: [
+              { createdAt: { lt: after.createdAt } },
+              { createdAt: after.createdAt, id: { lt: after.id } },
+            ],
+          }),
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take,
+        select: listed,
+      });
+      const unreadCount = await transaction.notification.count({
+        where: unreadOf(userId, types),
+      });
+      return { rows, unreadCount };
+    },
+    { isolationLevel: "RepeatableRead" },
+  );
+
 // The only place that reads and writes the notifications table.
 export const createNotificationRepository = (db: Database) => ({
   saveMany: async (
@@ -24,30 +65,11 @@ export const createNotificationRepository = (db: Database) => ({
     });
   },
 
-  // Two saved in the same millisecond are ordered by id, so no page skips one.
-  listPage: (
-    userId: string,
-    types: string[],
-    { after, take }: { after: PageStart | null; take: number },
-  ) =>
-    db.notification.findMany({
-      where: {
-        userId,
-        type: { in: types },
-        ...(after && {
-          OR: [
-            { createdAt: { lt: after.createdAt } },
-            { createdAt: after.createdAt, id: { lt: after.id } },
-          ],
-        }),
-      },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take,
-      select: listed,
-    }),
+  listPage: (userId: string, types: string[], page: { after: PageStart | null; take: number }) =>
+    listPage(db, userId, types, page),
 
   countUnread: (userId: string, types: string[]) =>
-    db.notification.count({ where: { userId, type: { in: types }, readAt: null } }),
+    db.notification.count({ where: unreadOf(userId, types) }),
 
   isTheirs: async (userId: string, id: string) =>
     !!(await db.notification.findFirst({ where: { id, userId }, select: { id: true } })),

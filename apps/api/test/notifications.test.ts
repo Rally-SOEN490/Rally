@@ -2,7 +2,9 @@
 // AI contribution: 50% or more AI-generated
 
 import { afterAll, beforeEach, expect, test } from "vitest";
-import type { NotificationData } from "../src/modules/notifications/catalog.ts";
+import type { Database } from "../src/db.ts";
+import type { Prisma } from "../src/generated/prisma/client.ts";
+import { notificationTypes, type NotificationData } from "../src/modules/notifications/catalog.ts";
 import { createNotify } from "../src/modules/notifications/notify.ts";
 import { createNotificationRepository } from "../src/modules/notifications/repository.ts";
 import { authHeader, buildTestApp, testDb } from "./helpers.ts";
@@ -133,6 +135,42 @@ test("leaves out notifications whose type is no longer in the list, and doesn't 
 
   expect(titles(body)).toEqual(["Join request for Spike Lee"]);
   expect(body.unreadCount).toBe(1);
+});
+
+test("reads the page and the unread count from one snapshot", async () => {
+  await saveJoinRequests("alice", ["chloe", "tom"]);
+  // Another connection marks everything read after the page is read and before
+  // the unread count is.
+  const markedReadInBetween = {
+    $transaction: (
+      run: (transaction: unknown) => Promise<unknown>,
+      options: { isolationLevel?: Prisma.TransactionIsolationLevel },
+    ) =>
+      testDb.$transaction(
+        (transaction) =>
+          run({
+            notification: {
+              findMany: async (query: Prisma.NotificationFindManyArgs) => {
+                const rows = await transaction.notification.findMany(query);
+                await testDb.notification.updateMany({ data: { readAt: new Date() } });
+                return rows;
+              },
+              count: (query: Prisma.NotificationCountArgs) => transaction.notification.count(query),
+            },
+          }),
+        options,
+      ),
+  } as unknown as Database;
+
+  const { rows, unreadCount } = await createNotificationRepository(markedReadInBetween).listPage(
+    ids.alice,
+    [...notificationTypes],
+    { after: null, take: 20 },
+  );
+
+  expect(await repository.countUnread(ids.alice, [...notificationTypes])).toBe(0);
+  expect(rows.filter(({ readAt }) => readAt === null)).toHaveLength(2);
+  expect(unreadCount).toBe(2);
 });
 
 // ---------- Reading and removing ----------

@@ -85,13 +85,13 @@ The response sends `target`, such as `{ "screen": "team", "tournamentId": "…",
 
 All endpoints need a logged-in account, and only ever read or change the caller's own notifications. Someone else's notification answers 404, the same as one that doesn't exist.
 
-| Request                           | What it does                                                                                                                                               |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /notifications`              | `?limit=` (1 to 50, default 20) and `?cursor=`. Returns `{ notifications, nextCursor, unreadCount }`, newest first. `nextCursor` is null on the last page. |
-| `GET /notifications/unread-count` | `{ unreadCount }`, for the badge on the tab                                                                                                                |
-| `POST /notifications/:id/read`    | Marks one read, keeping the first read time. Returns `{ unreadCount }`.                                                                                    |
-| `POST /notifications/read-all`    | Marks all of the caller's read. Returns `{ unreadCount }`.                                                                                                 |
-| `DELETE /notifications/:id`       | Removes one from the caller's list for good (the archive button in #145). Returns `{ unreadCount }`.                                                       |
+| Request                           | What it does                                                                                                                                                                                                                            |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /notifications`              | `?limit=` (1 to 50, default 20) and `?cursor=`. Returns `{ notifications, nextCursor, unreadCount }`, newest first. `nextCursor` is null on the last page. The page and `unreadCount` are read from one snapshot, so they always agree. |
+| `GET /notifications/unread-count` | `{ unreadCount }`, for the badge on the tab                                                                                                                                                                                             |
+| `POST /notifications/:id/read`    | Marks one read, keeping the first read time. Returns `{ unreadCount }`.                                                                                                                                                                 |
+| `POST /notifications/read-all`    | Marks all of the caller's read. Returns `{ unreadCount }`.                                                                                                                                                                              |
+| `DELETE /notifications/:id`       | Removes one from the caller's list for good (the archive button in #145). Returns `{ unreadCount }`.                                                                                                                                    |
 
 Each notification in the list has `id`, `type`, `category` (null when always on), `title`, `body`, `target`, `createdAt` and `readAt`. The saved `data` stays on the server.
 

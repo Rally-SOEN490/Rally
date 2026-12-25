@@ -31,7 +31,7 @@ export type NotificationResponse = {
 export const pageSize = { default: 20, max: 50 } as const;
 
 type Deps = { notifications: NotificationRepository; accounts: Accounts; now: () => Date };
-type SavedNotification = Awaited<ReturnType<NotificationRepository["listPage"]>>[number];
+type SavedNotification = Awaited<ReturnType<NotificationRepository["listPage"]>>["rows"][number];
 
 // Errors whose message the app shows; app.ts sends them with this status code.
 const httpError = (statusCode: number, message: string) =>
@@ -82,7 +82,7 @@ const list = async (
   const userId = await findAccountId(deps, firebaseUid);
   const after = cursor ? fromCursor(cursor) : null;
   // One more than asked shows whether there is another page.
-  const rows = await deps.notifications.listPage(userId, notificationTypes, {
+  const { rows, unreadCount } = await deps.notifications.listPage(userId, notificationTypes, {
     after,
     take: limit + 1,
   });
@@ -90,7 +90,7 @@ const list = async (
   return {
     notifications: page.flatMap(toResponse),
     nextCursor: rows.length > limit ? toCursor(page.at(-1)!) : null,
-    ...(await unread(deps, userId)),
+    unreadCount,
   };
 };
 
