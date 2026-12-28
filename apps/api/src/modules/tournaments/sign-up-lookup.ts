@@ -9,8 +9,9 @@ import { rostersLockedAt, signUpsAt } from "./rules.ts";
 // What the tournaments module offers the teams module: for a sign-up, a join
 // request or a roster change, locks a published tournament until the
 // transaction ends and says whether sign-ups are open, whether rosters are
-// locked (it has started) and which divisions it has; for a team page, the
-// same without the lock. app.ts passes it to the teams module.
+// locked (it has started), which divisions it has, and its name and organizer;
+// for a team page, the same without the lock. app.ts passes it to the teams
+// module.
 export const createSignUpLookup = (db: Database) => {
   const tournaments = createTournamentRepository(db);
   return {
@@ -22,6 +23,8 @@ export const createSignUpLookup = (db: Database) => {
       const tournament = await tournaments.lockForSignUp(tournamentId, transaction);
       return (
         tournament && {
+          name: tournament.name,
+          organizerId: tournament.organizerId,
           signUps: signUpsAt(tournament, now),
           rostersLocked: rostersLockedAt(tournament, now),
           divisions: tournament.divisions,

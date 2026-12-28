@@ -5,6 +5,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { requireUser, type VerifyIdToken } from "../../auth.ts";
 import type { Database } from "../../db.ts";
 import { createEmailOutbox } from "../email/outbox.ts";
+import type { Notify } from "../notifications/notify.ts";
 import { createOrganizerApplicationRepository } from "./repository.ts";
 import { reviewTokenPattern } from "./review-link.ts";
 import { createOrganizerApplicationService, type Applicants } from "./service.ts";
@@ -73,18 +74,20 @@ export const organizerApplicationRoutes: FastifyPluginAsync<{
   db: Database;
   verifyIdToken: VerifyIdToken;
   applicants: Applicants;
+  notify: Notify;
   open?: boolean;
   reviewerEmails: string[];
   appUrl: string;
   onEmailsQueued?: () => void;
 }> = async (
   app,
-  { db, verifyIdToken, applicants, open = true, reviewerEmails, appUrl, onEmailsQueued },
+  { db, verifyIdToken, applicants, notify, open = true, reviewerEmails, appUrl, onEmailsQueued },
 ) => {
   const applications = createOrganizerApplicationService({
     applications: createOrganizerApplicationRepository(db),
     applicants,
     enqueueEmails: createEmailOutbox(db).enqueue,
+    notify,
     open,
     reviewerEmails,
     appUrl,

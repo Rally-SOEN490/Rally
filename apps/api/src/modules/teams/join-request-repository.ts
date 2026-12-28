@@ -122,7 +122,7 @@ export const createJoinRequestRepository = (db: Database) => ({
   findTeamForRequest: (tournamentId: string, teamId: string, transaction: Transaction) =>
     transaction.team.findFirst({
       where: { id: teamId, tournamentId },
-      select: { id: true, openToJoinRequests: true },
+      select: { id: true, name: true, openToJoinRequests: true },
     }),
 
   hasPendingRequest: async (teamId: string, userId: string, transaction: Transaction) =>
